@@ -8,7 +8,7 @@ import { Card, CardHead, EmptyState, PrevNext, PrimaryButton } from "@/component
 const COLORS = ["var(--tok-a)", "var(--tok-b)", "var(--tok-c)"] as const;
 
 export default function HoldingsPage() {
-  // Mock valuation: current engine price per narrative/token.
+  // Positions are read on-chain once the program deploys.
   const rows = MOCK_HOLDINGS.map((h) => {
     const n = getNarrative(h.narrativeSlug);
     const engine = n ? engineFor(n) : null;
@@ -25,7 +25,7 @@ export default function HoldingsPage() {
       <div className="mb-6">
         <h1 className="font-display text-2xl font-bold sm:text-3xl">Holdings</h1>
         <p className="mt-1 text-sm" style={{ color: "var(--text-2)" }}>
-          Tokens you picked up through coordinated buys. Mock balances, live engine prices.
+          Tokens you picked up through coordinated buys.
         </p>
       </div>
 
@@ -51,7 +51,7 @@ export default function HoldingsPage() {
               {rows.map((r, i) => (
                 <tr key={i} className="border-t" style={{ borderColor: "var(--line)" }}>
                   <td className="px-4 py-3 font-semibold">
-                    <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLORS[r.tokenIndex] }} aria-hidden />
+                    <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLORS[r.tokenIndex % COLORS.length] }} aria-hidden />
                     {r.ticker}
                   </td>
                   <td className="px-4 py-3" style={{ color: "var(--text-2)" }}>{r.narrativeName}</td>
@@ -71,7 +71,7 @@ export default function HoldingsPage() {
           {rows.map((r, i) => (
             <div key={i} className="rounded-md border p-3.5" style={{ borderColor: "var(--line)", background: "var(--bg-2)" }}>
               <div className="flex items-center gap-2">
-                <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLORS[r.tokenIndex] }} aria-hidden />
+                <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLORS[r.tokenIndex % COLORS.length] }} aria-hidden />
                 <span className="font-semibold">{r.ticker}</span>
                 <span className="tnum ml-auto font-semibold">{fmtUsd(r.value)}</span>
               </div>

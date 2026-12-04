@@ -35,7 +35,7 @@ export const MENU_SECTIONS: MenuSection[] = [
     links: [
       { href: '/discover/trending', label: 'Trending' },
       { href: '/discover/new', label: 'New' },
-      { href: '/discover/top', label: 'Top' },
+      { href: '/discover/mainstream', label: 'Mainstream' },
     ],
   },
 ];

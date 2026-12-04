@@ -10,9 +10,8 @@ import {
   fmtUsd,
   marketCap,
   marketCapGap,
-  type TokenIndex,
 } from "@/lib/engine";
-import { Card, CardHead, Chip, Field, GhostButton, inputStyle, Notice, PrimaryButton } from "@/components/ui";
+import { Card, CardHead, Chip, Field, GhostButton, inputStyle, PrimaryButton } from "@/components/ui";
 
 const COLORS = ["var(--tok-a)", "var(--tok-b)", "var(--tok-c)"] as const;
 
@@ -29,7 +28,7 @@ interface Check {
 }
 
 export default function EngineDemo() {
-  const [selected, setSelected] = useState<TokenIndex>(0);
+  const [selected, setSelected] = useState<number>(0);
   const [amount, setAmount] = useState("900");
   const [ran, setRan] = useState(false);
   const [log, setLog] = useState<string[]>([]);
@@ -50,7 +49,7 @@ export default function EngineDemo() {
     if (!result || !ran) {
       return [
         { label: "1 · The trader selects a token", pass: null, detail: "Run the demonstration to verify." },
-        { label: "2 · The purchase is split across all three", pass: null, detail: "Run the demonstration to verify." },
+        { label: "2 · The purchase is split across every pool", pass: null, detail: "Run the demonstration to verify." },
         { label: "3 · Only the selected token is delivered", pass: null, detail: "Run the demonstration to verify." },
         { label: "4 · The other allocations land in protocol inventory", pass: null, detail: "Run the demonstration to verify." },
         { label: "5 · Prices stay inside the allowed gap", pass: null, detail: "Run the demonstration to verify." },
@@ -70,9 +69,9 @@ export default function EngineDemo() {
         detail: `Selected ${selectedTicker}: only leg ${selected + 1} is marked for the trader.`,
       },
       {
-        label: "2 · The purchase is split across all three",
+        label: "2 · The purchase is split across every pool",
         pass: Math.abs(splitSum - expectedSplit) < 1e-6 && preview.legs.every((l) => l.inAfterFees > 0),
-        detail: `${fmtUsd(splitSum)} across 3 legs (from ${fmtUsd(n)} minus ${fmtUsd(preview.protocolFee)} protocol fee).`,
+        detail: `${fmtUsd(splitSum)} across ${preview.legs.length} legs (from ${fmtUsd(n)} minus ${fmtUsd(preview.protocolFee)} protocol fee).`,
       },
       {
         label: "3 · Only the selected token is delivered",
@@ -81,10 +80,10 @@ export default function EngineDemo() {
       },
       {
         label: "4 · The other allocations land in protocol inventory",
-        pass: ([0, 1, 2] as TokenIndex[])
+        pass: after.tokens.map((_, i) => i)
           .filter((i) => i !== selected)
           .every((i) => Math.abs(after.tokens[i].inventory - preview.legs[i].tokensOut) < 1e-9),
-        detail: ([0, 1, 2] as TokenIndex[])
+        detail: after.tokens.map((_, i) => i)
           .filter((i) => i !== selected)
           .map((i) => `+${fmtTokens(after.tokens[i].inventory - before.tokens[i].inventory)} ${after.tokens[i].ticker}`)
           .join(", "),
@@ -117,20 +116,15 @@ export default function EngineDemo() {
   return (
     <Card>
       <CardHead
-        title="Live engine demo — NVIDIA CEO CHEATING"
+        title="How a coordinated buy splits"
         aside={<Chip>lib/engine.ts</Chip>}
       />
       <div className="flex flex-col gap-4 p-4 sm:p-5">
-        <Notice tone="warn">
-          <strong>Concept stage, simulation only.</strong> The figures below are local TypeScript
-          math, not chain state. No contracts are deployed and no real funds move.
-        </Notice>
-
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {DEMO_DEFS.map((d, i) => (
             <button
               key={d.ticker}
-              onClick={() => { setSelected(i as TokenIndex); setRan(false); }}
+              onClick={() => { setSelected(i); setRan(false); }}
               aria-pressed={selected === i}
               className="rounded-md border p-3 text-left"
               style={

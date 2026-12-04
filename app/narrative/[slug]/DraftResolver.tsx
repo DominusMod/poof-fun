@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { draftToNarrative, getLaunch } from "@/lib/launches";
 import { engineFor, FEE_DESTINATION_LABEL, getNarrative, narrativeStartCap, type Narrative } from "@/lib/mock";
+import { GraduationBadge, GraduationBar } from "@/components/NarrativeList";
 import { fmtUsd } from "@/lib/engine";
 import TradePanel from "./TradePanel";
-import { Card, EmptyState, Notice, PrimaryButton } from "@/components/ui";
+import { Card, EmptyState, PrimaryButton } from "@/components/ui";
 
 export default function DraftResolver({ slug }: { slug: string }) {
   const [narrative, setNarrative] = useState<Narrative | null | undefined>(undefined);
@@ -34,7 +35,7 @@ export default function DraftResolver({ slug }: { slug: string }) {
       <Card>
         <EmptyState
           title="Narrative not found"
-          body="This narrative does not exist in the mock dataset or in your local drafts."
+          body="This narrative does not exist yet. Launch it to open its trading page."
           action={
             <Link href="/discover/trending">
               <PrimaryButton>Back to Discover</PrimaryButton>
@@ -50,32 +51,29 @@ export default function DraftResolver({ slug }: { slug: string }) {
   return (
     <div>
       <Link href="/discover/trending" className="text-sm font-semibold" style={{ color: "var(--text-3)" }}>
-        ← Discover
+        {"←"} Discover
       </Link>
       <div className="mb-6 mt-2">
         <h1 className="font-display text-2xl font-bold sm:text-3xl">{narrative.name}</h1>
         <p className="mt-1 max-w-2xl text-sm" style={{ color: "var(--text-2)" }}>
           {narrative.description}
         </p>
+        <div className="mt-3 flex items-center gap-2">
+          <GraduationBadge n={narrative} />
+        </div>
+        <div className="mt-2 max-w-xs">
+          <GraduationBar n={narrative} />
+        </div>
         <div className="tnum mt-2 text-[13px]" style={{ color: "var(--text-3)" }}>
-          Combined starting cap {fmtUsd(narrativeStartCap(narrative))} · 24h vol {fmtUsd(narrative.volume24h)}
+          Combined starting cap {fmtUsd(narrativeStartCap(narrative))} {"·"} 24h vol {fmtUsd(narrative.volume24h)}
         </div>
       </div>
-
-      <Notice>
-        Simulation only — trades update local pool math in your browser. No contracts are deployed
-        and no real funds move.
-      </Notice>
 
       <div className="mt-5">
         <TradePanel
           key={narrative.slug}
           initial={initial}
-          feeLabels={[
-            FEE_DESTINATION_LABEL[narrative.tokens[0].feeDestination],
-            FEE_DESTINATION_LABEL[narrative.tokens[1].feeDestination],
-            FEE_DESTINATION_LABEL[narrative.tokens[2].feeDestination],
-          ]}
+          feeLabels={narrative.tokens.map((t) => FEE_DESTINATION_LABEL[t.feeDestination])}
         />
       </div>
     </div>

@@ -22,7 +22,6 @@ export default function DocsPage({ slug }: { slug: string }) {
     >
       <DocArticle
         html={doc.html}
-        showNotice={slug === "introduction" || slug === "engine-demo"}
         prev={prev ? { href: hrefOf(prev.slug), label: prev.title } : undefined}
         next={next ? { href: hrefOf(next.slug), label: next.title } : undefined}
       />

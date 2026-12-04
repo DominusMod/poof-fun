@@ -14,9 +14,10 @@ export interface Narrative {
   createdAt: string; // ISO date
   volume24h: number;
   change24h: number; // fraction, e.g. 0.12 = +12%
-  holders: number; // simulated holder count
+  holders: number;
   tokens: NarrativeTokenDef[];
-  allocation: [number, number, number];
+  /** One allocation leg per basket token; must total 100. */
+  allocation: number[];
 }
 
 export const FEE_DESTINATION_LABEL: Record<FeeDestination, string> = {
@@ -28,62 +29,66 @@ export const FEE_DESTINATION_LABEL: Record<FeeDestination, string> = {
 export const TOKEN_COLORS = ["var(--tok-a)", "var(--tok-b)", "var(--tok-c)"] as const;
 export const TOKEN_COLOR_HEX = ["#f5820b", "#4f8ff7", "#3fce6f"] as const;
 
-export const NARRATIVES: Narrative[] = [
-  {
-    slug: "nvidia-ceo-cheating",
-    name: "NVIDIA CEO CHEATING",
-    description:
-      "A viral rumor-mill storyline. Three tokens track the same gossip cycle — every buy feeds all three pools.",
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
-    volume24h: 214_500,
-    holders: 21_340,
-    change24h: 0.312,
-    allocation: [33.33, 33.33, 33.34],
-    tokens: [
-      { name: "Pussycoin", ticker: "PUSSYCOIN", feeDestination: "holder", startMarketCap: 140_000 },
-      { name: "Jensen Huang", ticker: "JENSENHUANG", feeDestination: "creator", startMarketCap: 112_000 },
-      { name: "Cheating", ticker: "CHEATING", feeDestination: "buyback", startMarketCap: 98_000 },
-    ],
-  },
-  {
-    slug: "elon-musk-favorite-meme",
-    name: "ELON MUSK FAVORITE MEME",
-    description:
-      "One viral reply, three tokens. The timeline's favorite joke moves as a single pack — pick your fighter.",
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 14).toISOString(),
-    volume24h: 168_900,
-    holders: 15_720,
-    change24h: 0.187,
-    allocation: [33.33, 33.33, 33.34],
-    tokens: [
-      { name: "Be Like Jose", ticker: "BELIKEJOSE", feeDestination: "holder", startMarketCap: 110_000 },
-      { name: "Elonjose", ticker: "ELONJOSE", feeDestination: "creator", startMarketCap: 88_000 },
-      { name: "Jose", ticker: "JOSE", feeDestination: "buyback", startMarketCap: 76_000 },
-    ],
-  },
-];
+/* ---------- bonding-curve graduation (single source: lib/protocol.ts) ---------- */
+
+import { GRADUATING_FRACTION, GRADUATION_THRESHOLD_USD } from "./protocol";
+
+// Re-exported so existing `from "@/lib/mock"` imports keep working.
+export { GRADUATING_FRACTION, GRADUATION_THRESHOLD_USD };
+
+export type GraduationStatus = "bonding" | "graduating" | "graduated";
+
+export const GRADUATION_LABEL: Record<GraduationStatus, string> = {
+  bonding: "Bonding",
+  graduating: "Graduating",
+  graduated: "Graduated",
+};
 
 /** Total market cap of a narrative at its starting prices. */
 export function narrativeStartCap(n: Narrative): number {
   return n.tokens.reduce((s, t) => s + t.startMarketCap, 0);
 }
 
+/**
+ * Graduation status from combined market cap:
+ * - graduated: cap >= threshold (finished the bonding curve)
+ * - graduating: cap >= 80% of threshold (about to graduate)
+ * - bonding: below that (still early on the curve)
+ */
+export function graduationStatus(n: Narrative): GraduationStatus {
+  const cap = narrativeStartCap(n);
+  if (cap >= GRADUATION_THRESHOLD_USD) return "graduated";
+  if (cap >= GRADUATION_THRESHOLD_USD * GRADUATING_FRACTION) return "graduating";
+  return "bonding";
+}
+
+/** Progress toward graduation, 0–1 (capped at 1 once graduated). */
+export function graduationProgress(n: Narrative): number {
+  if (GRADUATION_THRESHOLD_USD <= 0) return 1;
+  return Math.min(narrativeStartCap(n) / GRADUATION_THRESHOLD_USD, 1);
+}
+
+/* ---------- live data (on-chain once the program deploys) ---------- */
+
+// Narratives are served by the on-chain program. Empty until the first deployment.
+export const NARRATIVES: Narrative[] = [];
+
 export function getNarrative(slug: string): Narrative | undefined {
   return NARRATIVES.find((n) => n.slug === slug);
 }
 
-/** Fresh engine state for a narrative (used by the narrative page + engine demo). */
+/** Fresh engine state for a narrative (used by the narrative page). */
 export function engineFor(n: Narrative): EngineState {
   return createState(n.tokens, n.allocation);
 }
 
-/* ---------- portfolio (mock holdings) ---------- */
+/* ---------- portfolio (on-chain positions once the program deploys) ---------- */
 
 export interface Holding {
   narrativeSlug: string;
   narrativeName: string;
   ticker: string;
-  tokenIndex: 0 | 1 | 2;
+  tokenIndex: number;
   balance: number;
   avgCostUsd: number;
 }
@@ -100,17 +105,8 @@ export interface RewardEvent {
   claimed: boolean;
 }
 
-export const MOCK_HOLDINGS: Holding[] = [
-  { narrativeSlug: "nvidia-ceo-cheating", narrativeName: "NVIDIA CEO CHEATING", ticker: "PUSSYCOIN", tokenIndex: 0, balance: 1_240_500, avgCostUsd: 312.4 },
-  { narrativeSlug: "nvidia-ceo-cheating", narrativeName: "NVIDIA CEO CHEATING", ticker: "JENSENHUANG", tokenIndex: 1, balance: 388_200, avgCostUsd: 98.1 },
-  { narrativeSlug: "elon-musk-favorite-meme", narrativeName: "ELON MUSK FAVORITE MEME", ticker: "BELIKEJOSE", tokenIndex: 0, balance: 512_000, avgCostUsd: 74.6 },
-  { narrativeSlug: "elon-musk-favorite-meme", narrativeName: "ELON MUSK FAVORITE MEME", ticker: "JOSE", tokenIndex: 2, balance: 905_750, avgCostUsd: 61.2 },
-];
+// Positions are read from chain once the program deploys. Empty until then.
+export const MOCK_HOLDINGS: Holding[] = [];
 
-export const MOCK_REWARDS: RewardEvent[] = [
-  { id: "r1", narrativeSlug: "nvidia-ceo-cheating", narrativeName: "NVIDIA CEO CHEATING", kind: "holder", ticker: "PUSSYCOIN", amountUsd: 18.42, detail: "1% leg fees from 24 coordinated buys", at: new Date(Date.now() - 1000 * 60 * 42).toISOString(), claimed: false },
-  { id: "r2", narrativeSlug: "elon-musk-favorite-meme", narrativeName: "ELON MUSK FAVORITE MEME", kind: "holder", ticker: "BELIKEJOSE", amountUsd: 6.08, detail: "1% leg fees from 11 coordinated buys", at: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(), claimed: false },
-  { id: "r3", narrativeSlug: "nvidia-ceo-cheating", narrativeName: "NVIDIA CEO CHEATING", kind: "creator", ticker: "JENSENHUANG", amountUsd: 44.9, detail: "Creator share accrued to 0x7f…3aQ2", at: new Date(Date.now() - 1000 * 60 * 60 * 7).toISOString(), claimed: true },
-  { id: "r4", narrativeSlug: "nvidia-ceo-cheating", narrativeName: "NVIDIA CEO CHEATING", kind: "buyback", ticker: "CHEATING", amountUsd: 31.75, detail: "12,400 CHEATING bought back and burned", at: new Date(Date.now() - 1000 * 60 * 60 * 11).toISOString(), claimed: true },
-  { id: "r5", narrativeSlug: "elon-musk-favorite-meme", narrativeName: "ELON MUSK FAVORITE MEME", kind: "buyback", ticker: "JOSE", amountUsd: 9.2, detail: "28,900 JOSE bought back and burned", at: new Date(Date.now() - 1000 * 60 * 60 * 20).toISOString(), claimed: true },
-];
+// Reward events are read from chain once the program deploys. Empty until then.
+export const MOCK_REWARDS: RewardEvent[] = [];

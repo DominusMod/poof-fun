@@ -20,4 +20,7 @@ The terms poof.fun uses, in one place.
 - **Coordinated sell.** Selling one token while the protocol sells matching dollar value of the other two from inventory.
 - **Market-cap gap.** The spread between the highest and lowest token market cap in a narrative, as a fraction of the highest. The UI warns past the 5% band.
 - **Constant-product pool.** The `x · y = k` market maker each token trades in, quoted against USD in this simulation.
+- **Graduation.** A narrative graduates off the bonding curve when its combined market cap reaches $20K.
+- **Graduating.** A narrative at 80-99% of the $20K threshold — about to graduate.
+- **Graduated.** A narrative at or above the $20K threshold — finished the bonding curve.
 - **Engine.** `lib/engine.ts`: the pure-function market math powering the simulation, written to be replaceable by real contracts.

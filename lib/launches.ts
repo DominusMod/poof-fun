@@ -14,7 +14,8 @@ export interface LaunchDraft {
   name: string;
   description: string;
   createdAt: string;
-  allocation: [number, number, number];
+  /** One allocation leg per basket token; must total 100. */
+  allocation: number[];
   tokens: Narrative["tokens"];
 }
 
