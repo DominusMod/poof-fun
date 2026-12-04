@@ -20,7 +20,7 @@ export default function MinePage() {
       <div className="mb-6">
         <h1 className="font-display text-2xl font-bold sm:text-3xl">My launches</h1>
         <p className="mt-1 text-sm" style={{ color: "var(--text-2)" }}>
-          Narratives you drafted in this browser. Stored locally — nothing is deployed.
+          Narratives launched from this browser.
         </p>
       </div>
 
@@ -32,7 +32,7 @@ export default function MinePage() {
         <Card>
           <EmptyState
             title="No launches yet"
-            body="Create your first narrative — name it, define three tokens, and set the buy allocation."
+            body="Create your first narrative — name it, pick up to 3 tokens for the basket, and set the buy allocation."
             action={
               <Link href="/launch/create">
                 <PrimaryButton>Create narrative</PrimaryButton>

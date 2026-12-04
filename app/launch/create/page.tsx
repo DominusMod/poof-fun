@@ -1,14 +1,38 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { assertAllocation, type FeeDestination } from "@/lib/engine";
+import {
+  MAX_TOKENS,
+  MIN_TOKENS,
+  assertAllocation,
+  defaultAllocation,
+  type FeeDestination,
+} from "@/lib/engine";
 import { addLaunch } from "@/lib/launches";
-import { FEE_DESTINATION_LABEL } from "@/lib/mock";
+import { FEE_DESTINATION_LABEL, TOKEN_COLORS } from "@/lib/mock";
 import { Card, CardHead, Field, inputStyle, Notice, PrimaryButton } from "@/components/ui";
 
 const FEE_OPTIONS: FeeDestination[] = ["holder", "creator", "buyback"];
-const TOKEN_LETTERS = ["A", "B", "C"] as const;
+
+function tokenLabel(i: number): string {
+  return `Token ${i + 1}`;
+}
+
+/** Ordinal words for the first ten token placeholders. */
+const ORDINALS = [
+  "First",
+  "Second",
+  "Third",
+  "Fourth",
+  "Fifth",
+  "Sixth",
+  "Seventh",
+  "Eighth",
+  "Ninth",
+  "Tenth",
+] as const;
 
 interface TokenDraft {
   name: string;
@@ -18,24 +42,40 @@ interface TokenDraft {
   alloc: string;
 }
 
-const blankToken = (i: number): TokenDraft => ({
+const DEFAULT_FEES: FeeDestination[] = ["holder", "creator", "buyback"];
+
+/**
+ * Starting caps sized so a fresh basket lands in "bonding" (well under the
+ * $20K threshold). Cycles for baskets larger than three.
+ */
+function defaultStartCap(i: number): string {
+  const base = [5000, 4000, 3000][i % 3];
+  const scale = Math.floor(i / 3);
+  return String(Math.max(500, Math.round(base / (scale + 1))));
+}
+
+const blankToken = (i: number, count: number): TokenDraft => ({
   name: "",
   ticker: "",
-  fee: (["holder", "creator", "buyback"] as FeeDestination[])[i],
-  startCap: "20000",
-  alloc: i === 2 ? "33.34" : "33.33",
+  fee: DEFAULT_FEES[i % DEFAULT_FEES.length],
+  startCap: defaultStartCap(i),
+  alloc: String(defaultAllocation(count)[i]),
 });
 
 export default function CreatePage() {
   const router = useRouter();
   const [narrativeName, setNarrativeName] = useState("");
   const [narrativeDesc, setNarrativeDesc] = useState("");
-  const [tokens, setTokens] = useState<TokenDraft[]>([blankToken(0), blankToken(1), blankToken(2)]);
+  const [tokenCount, setTokenCount] = useState<number>(MAX_TOKENS);
+  const [tokens, setTokens] = useState<TokenDraft[]>(() =>
+    Array.from({ length: MAX_TOKENS }, (_, i) => blankToken(i, MAX_TOKENS)),
+  );
   const [error, setError] = useState<string | null>(null);
 
+  const visible = tokens.slice(0, tokenCount);
   const allocTotal = useMemo(
-    () => tokens.reduce((s, t) => s + (parseFloat(t.alloc) || 0), 0),
-    [tokens],
+    () => visible.reduce((s, t) => s + (parseFloat(t.alloc) || 0), 0),
+    [visible],
   );
   const allocValid = Math.abs(allocTotal - 100) < 1e-9;
 
@@ -43,19 +83,31 @@ export default function CreatePage() {
     setTokens((prev) => prev.map((t, j) => (j === i ? { ...t, ...patch } : t)));
   }
 
+  function resizeBasket(count: number) {
+    setTokenCount(count);
+    setTokens((prev) => {
+      const next: TokenDraft[] = Array.from(
+        { length: count },
+        (_, i) => prev[i] ?? blankToken(i, count),
+      );
+      const defaults = defaultAllocation(count);
+      return next.map((t, i) => ({ ...t, alloc: String(defaults[i]) }));
+    });
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     if (!narrativeName.trim()) return setError("Give your narrative a name.");
-    for (let i = 0; i < 3; i++) {
-      if (!tokens[i].name.trim()) return setError(`Token ${TOKEN_LETTERS[i]} needs a name.`);
-      if (!tokens[i].ticker.trim()) return setError(`Token ${TOKEN_LETTERS[i]} needs a ticker.`);
+    for (let i = 0; i < tokenCount; i++) {
+      if (!tokens[i].name.trim()) return setError(`Token ${tokenLabel(i)} needs a name.`);
+      if (!tokens[i].ticker.trim()) return setError(`Token ${tokenLabel(i)} needs a ticker.`);
       const cap = parseFloat(tokens[i].startCap);
-      if (!isFinite(cap) || cap <= 0) return setError(`Token ${TOKEN_LETTERS[i]} needs a starting market cap above zero.`);
+      if (!isFinite(cap) || cap <= 0) return setError(`Token ${tokenLabel(i)} needs a starting market cap above zero.`);
     }
-    const alloc = tokens.map((t) => parseFloat(t.alloc) || 0) as [number, number, number];
+    const alloc = tokens.slice(0, tokenCount).map((t) => parseFloat(t.alloc) || 0);
     try {
-      assertAllocation(alloc);
+      assertAllocation(alloc, tokenCount);
     } catch {
       return setError(`Buy allocation must total 100 percent — currently ${allocTotal.toFixed(2)}%.`);
     }
@@ -63,7 +115,7 @@ export default function CreatePage() {
       name: narrativeName.trim(),
       description: narrativeDesc.trim() || "A brand-new poof.fun narrative.",
       allocation: alloc,
-      tokens: tokens.map((t) => ({
+      tokens: tokens.slice(0, tokenCount).map((t) => ({
         name: t.name.trim(),
         ticker: t.ticker.trim().toUpperCase(),
         feeDestination: t.fee,
@@ -76,16 +128,14 @@ export default function CreatePage() {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6">
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">Create narrative</h1>
+        <h1 className="font-display text-2xl font-bold sm:text-3xl">Deploy</h1>
         <p className="mt-1 text-sm" style={{ color: "var(--text-2)" }}>
-          One narrative, three tokens. Every buy is split across all three pools.
+          Read more about deployment{" "}
+          <Link href="/docs/creator-launch-guide" className="font-semibold underline underline-offset-2">
+            Docs
+          </Link>
         </p>
       </div>
-
-      <Notice>
-        Simulation only — launching here creates a local draft. No contracts are deployed and no
-        real tokens are minted.
-      </Notice>
 
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-5">
         <Card>
@@ -95,7 +145,7 @@ export default function CreatePage() {
               <input
                 className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
                 style={inputStyle}
-                placeholder="e.g. NVIDIA CEO CHEATING"
+                placeholder="e.g. BREAKTHROUGH ENERGY"
                 value={narrativeName}
                 onChange={(e) => setNarrativeName(e.target.value)}
               />
@@ -105,7 +155,7 @@ export default function CreatePage() {
                 className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
                 style={inputStyle}
                 rows={3}
-                placeholder="What ties these three tokens together?"
+                placeholder="What ties this basket together?"
                 value={narrativeDesc}
                 onChange={(e) => setNarrativeDesc(e.target.value)}
               />
@@ -113,14 +163,34 @@ export default function CreatePage() {
           </div>
         </Card>
 
-        {tokens.map((t, i) => (
+        <Card>
+          <CardHead title="Basket size" />
+          <div className="flex flex-col gap-4 p-4 sm:p-5">
+            <Field label="Number of tokens">
+              <select
+                className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
+                style={inputStyle}
+                value={tokenCount}
+                onChange={(e) => resizeBasket(parseInt(e.target.value, 10))}
+              >
+                {Array.from({ length: MAX_TOKENS }, (_, n) => n + MIN_TOKENS).map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 1 ? "token" : "tokens"}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </Card>
+
+        {visible.map((t, i) => (
           <Card key={i}>
             <CardHead
-              title={`Token ${TOKEN_LETTERS[i]}`}
+              title={tokenLabel(i)}
               aside={
                 <span
                   className="inline-block h-3 w-3 rounded-full"
-                  style={{ background: ["var(--tok-a)", "var(--tok-b)", "var(--tok-c)"][i] }}
+                  style={{ background: TOKEN_COLORS[i % TOKEN_COLORS.length] }}
                   aria-hidden
                 />
               }
@@ -130,7 +200,7 @@ export default function CreatePage() {
                 <input
                   className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
                   style={inputStyle}
-                  placeholder={["Pussycoin", "Jensen Huang", "Cheating"][i]}
+                  placeholder={`${ORDINALS[i % ORDINALS.length]} token`}
                   value={t.name}
                   onChange={(e) => setToken(i, { name: e.target.value })}
                 />
@@ -139,7 +209,7 @@ export default function CreatePage() {
                 <input
                   className="w-full rounded-md border px-3 py-2.5 text-sm uppercase outline-none"
                   style={inputStyle}
-                  placeholder={["PUSSYCOIN", "JENSENHUANG", "CHEATING"][i]}
+                  placeholder={ORDINALS[i % ORDINALS.length].toUpperCase()}
                   value={t.ticker}
                   onChange={(e) => setToken(i, { ticker: e.target.value })}
                 />
@@ -170,7 +240,7 @@ export default function CreatePage() {
                 />
               </Field>
               <div className="sm:col-span-2">
-                <Field label={`Buy allocation (%) — must total 100 across all three`}>
+                <Field label="Buy allocation (%)">
                   <input
                     type="number"
                     min="0"
@@ -208,7 +278,7 @@ export default function CreatePage() {
         )}
 
         <div>
-          <PrimaryButton type="submit">Launch narrative (simulated)</PrimaryButton>
+          <PrimaryButton type="submit">Deploy</PrimaryButton>
         </div>
       </form>
     </div>

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Inter, Space_Grotesk, Fraunces } from "next/font/google";
+import "./poof-theme.css";
 import "./globals.css";
-import { ThemeProvider } from "@/components/ThemeProvider";
+import Providers from "@/components/Providers";
 import FragmentField from "@/components/FragmentField";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import { listDocs } from "@/lib/docs";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const spaceGrotesk = Space_Grotesk({ variable: "--font-space-grotesk", subsets: ["latin"] });
@@ -22,40 +23,39 @@ const themeBootstrap = `(function(){try{var s=localStorage.getItem('poof-theme')
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "poof.fun — one narrative, three tokens",
+  title: "poof.fun — one narrative, one basket of memes",
   description:
-    "poof.fun is a Solana multi-token memecoin launchpad concept. One narrative launches three independent tokens with coordinated buying. Simulation only.",
+    "poof.fun is a Solana multi-token memecoin launchpad concept. One narrative launches a basket of up to three independent tokens with coordinated buying. Trade the basket, not the token.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "poof.fun — one narrative, three tokens",
+    title: "poof.fun — one narrative, one basket of memes",
     description:
-      "poof.fun is a Solana multi-token memecoin launchpad concept. One narrative launches three independent tokens with coordinated buying. Simulation only.",
+      "poof.fun is a Solana multi-token memecoin launchpad concept. One narrative launches a basket of up to three independent tokens with coordinated buying. Trade the basket, not the token.",
     url: "/",
     siteName: "poof.fun",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "poof.fun — one narrative, three tokens",
+    title: "poof.fun — one narrative, one basket of memes",
     description:
-      "poof.fun is a Solana multi-token memecoin launchpad concept. One narrative launches three independent tokens with coordinated buying. Simulation only.",
+      "poof.fun is a Solana multi-token memecoin launchpad concept. One narrative launches a basket of up to three independent tokens with coordinated buying. Trade the basket, not the token.",
   },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const docs = listDocs();
   return (
     <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable} ${fraunces.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
+        <Script id="poof-theme-bootstrap" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
       </head>
       <body className="flex min-h-full flex-col">
-        <ThemeProvider>
+        <Providers>
           <FragmentField />
-          <Header docs={docs} />
+          <Header />
           <main className="wrap flex-1 py-6 sm:py-8">{children}</main>
           <Footer />
-        </ThemeProvider>
+        </Providers>
       </body>
     </html>
   );

@@ -1,6 +1,61 @@
 import Link from "next/link";
 import { fmtPct, fmtUsd } from "@/lib/engine";
-import { narrativeStartCap, type Narrative } from "@/lib/mock";
+import {
+  GRADUATION_LABEL,
+  graduationProgress,
+  graduationStatus,
+  narrativeStartCap,
+  type GraduationStatus,
+  type Narrative,
+} from "@/lib/mock";
+
+const STATUS_COLOR: Record<GraduationStatus, string> = {
+  bonding: "var(--text-3)",
+  graduating: "var(--warn)",
+  graduated: "var(--up)",
+};
+
+/** Bonding-curve status pill: Bonding / Graduating / Graduated. */
+export function GraduationBadge({ n }: { n: Narrative }) {
+  const s = graduationStatus(n);
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold"
+      style={{ borderColor: "var(--line-2)", color: STATUS_COLOR[s] }}
+      title={`Bonding-curve progress: ${Math.round(graduationProgress(n) * 100)}% of $20K graduation`}
+    >
+      <span
+        className="inline-block h-1.5 w-1.5 rounded-full"
+        style={{ background: STATUS_COLOR[s] }}
+        aria-hidden
+      />
+      {GRADUATION_LABEL[s]}
+    </span>
+  );
+}
+
+/** Thin progress bar toward the $20K graduation threshold. */
+export function GraduationBar({ n }: { n: Narrative }) {
+  const pct = Math.round(graduationProgress(n) * 100);
+  const s = graduationStatus(n);
+  return (
+    <div
+      className="h-1 w-full overflow-hidden rounded-full"
+      style={{ background: "var(--surface-2)" }}
+      role="progressbar"
+      aria-valuenow={pct}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={`Graduation progress ${pct}%`}
+      title={`${pct}% to graduation ($20K)`}
+    >
+      <div
+        className="h-full rounded-full"
+        style={{ width: `${pct}%`, background: STATUS_COLOR[s] }}
+      />
+    </div>
+  );
+}
 
 function TokenCount({ n }: { n: Narrative }) {
   const count = n.tokens.length;
@@ -24,6 +79,7 @@ export function NarrativeTable({ items }: { items: Narrative[] }) {
           <tr style={{ color: "var(--text)" }}>
             <th className="px-3 py-2.5 text-left text-sm font-bold">Narrative</th>
             <th className="px-3 py-2.5 text-left text-sm font-bold">Tokens</th>
+            <th className="px-3 py-2.5 text-left text-sm font-bold">Status</th>
             <th className="px-3 py-2.5 text-right text-sm font-bold">Holders</th>
             <th className="px-3 py-2.5 text-right text-sm font-bold">Market cap</th>
             <th className="px-3 py-2.5 text-right text-sm font-bold">24h vol</th>
@@ -43,6 +99,12 @@ export function NarrativeTable({ items }: { items: Narrative[] }) {
               </td>
               <td className="px-3 py-3">
                 <TokenCount n={n} />
+              </td>
+              <td className="px-3 py-3">
+                <div className="flex min-w-28 flex-col gap-1.5">
+                  <GraduationBadge n={n} />
+                  <GraduationBar n={n} />
+                </div>
               </td>
               <td className="tnum px-3 py-3 text-right">{n.holders.toLocaleString("en-US")}</td>
               <td className="tnum px-3 py-3 text-right">{fmtUsd(narrativeStartCap(n))}</td>
@@ -84,6 +146,12 @@ export function NarrativeCards({ items }: { items: Narrative[] }) {
           <div className="mt-1 flex items-center gap-2 text-xs" style={{ color: "var(--text-3)" }}>
             <TokenCount n={n} />
             <span>{n.tokens.map((t) => t.ticker).join(" · ")}</span>
+          </div>
+          <div className="mt-3 flex items-center gap-2">
+            <GraduationBadge n={n} />
+          </div>
+          <div className="mt-2">
+            <GraduationBar n={n} />
           </div>
           <div className="mt-3 flex items-center justify-between text-[13px]">
             <span style={{ color: "var(--text-3)" }}>

@@ -6,13 +6,12 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://poof.fun";
 const STATIC_ROUTES = [
   "/discover/trending",
   "/discover/new",
-  "/discover/top",
+  "/discover/mainstream",
   "/launch/create",
   "/launch/mine",
   "/portfolio/holdings",
   "/portfolio/rewards",
-  "/narrative/nvidia-ceo-cheating",
-  "/narrative/elon-musk-favorite-meme",
+  "/terms",
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

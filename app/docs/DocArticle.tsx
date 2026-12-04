@@ -2,16 +2,13 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { Notice } from "@/components/ui";
 
 export default function DocArticle({
   html,
-  showNotice,
   prev,
   next,
 }: {
   html: string;
-  showNotice?: boolean;
   prev?: { href: string; label: string };
   next?: { href: string; label: string };
 }) {
@@ -38,15 +35,6 @@ export default function DocArticle({
 
   return (
     <article>
-      {showNotice && (
-        <div className="mb-5">
-          <Notice tone="warn">
-            <strong>Concept stage, simulation only.</strong> No contracts are deployed, equal
-            valuation and selling are open design questions, burns do not guarantee price
-            appreciation, and a shared pool does not automatically give equal valuations.
-          </Notice>
-        </div>
-      )}
       <div className="doc-body" dangerouslySetInnerHTML={{ __html: html }} />
       <nav className="mt-10 flex items-center justify-between gap-3 border-t pt-6" style={{ borderColor: "var(--line)" }} aria-label="Page navigation">
         <div>
