@@ -33,7 +33,10 @@ const exploreActive =
 pathname === '/' || pathname.startsWith('/discover') || pathname.startsWith('/narrative');
 const launchActive = pathname.startsWith('/launch');
 const docsActive = pathname === '/docs' || pathname.startsWith('/docs/');
+<<<<<<< HEAD
 const portfolioActive = pathname.startsWith('/portfolio');
+=======
+>>>>>>> 98271520c6a4fa493811e2e5170b04433c3b5661
 
 // Close on Escape (returning focus to the button) or outside tap/click.
 useEffect(() => {
@@ -70,8 +73,11 @@ const dropLinks = [
 { href: '/docs', label: 'Docs', active: docsActive },
 { href: '/discover/trending', label: 'Explore', active: exploreActive },
 { href: '/launch/create', label: 'Launch', active: launchActive },
+<<<<<<< HEAD
 { href: '/portfolio/holdings', label: 'Portfolio', active: portfolioActive },
 { href: '/portfolio/rewards', label: 'Rewards', active: portfolioActive },
+=======
+>>>>>>> 98271520c6a4fa493811e2e5170b04433c3b5661
 ];
 
 return (
@@ -122,6 +128,7 @@ style={linkStyle(launchActive)}
 >
 Launch
 </Link>
+<<<<<<< HEAD
 <Link
 href="/portfolio/holdings"
 aria-current={portfolioActive ? 'page' : undefined}
@@ -138,6 +145,8 @@ style={linkStyle(portfolioActive)}
 >
 Rewards
 </Link>
+=======
+>>>>>>> 98271520c6a4fa493811e2e5170b04433c3b5661
 </nav>
 
 {/* Right: wallet always; X + hamburger on mobile only */}
