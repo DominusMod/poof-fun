@@ -19,9 +19,13 @@ export const FAMILY_FEE_BPS = Number(process.env.NEXT_PUBLIC_FAMILY_FEE_BPS ?? 1
 /** Flat protocol fee to deploy a family, in USD, charged on top of network gas. */
 export const DEPLOY_FEE_USD = Number(process.env.NEXT_PUBLIC_DEPLOY_FEE_USD ?? 0);
 
-/** Rough network gas per name, in USD. A family pays this × name count. */
+/**
+ * Rough network gas per name, in USD. A family pays this × name count.
+ * Solana: mint + token-account rent + metadata ≈ 0.009 SOL per name.
+ * EVM: one ERC-20 deploy ≈ 1M gas. Both are estimates — override per chain.
+ */
 export const GAS_PER_NAME_USD: Record<ChainId, number> = {
-  solana: Number(process.env.NEXT_PUBLIC_GAS_PER_NAME_SOLANA_USD ?? 0.02),
+  solana: Number(process.env.NEXT_PUBLIC_GAS_PER_NAME_SOLANA_USD ?? 1.5),
   robinhood: Number(process.env.NEXT_PUBLIC_GAS_PER_NAME_EVM_USD ?? 0.15),
 };
 
