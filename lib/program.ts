@@ -9,7 +9,25 @@ import {
   type BuyPreview,
   type EngineState,
 } from './engine';
-import { getProgramId, getRpcUrl, isProgramConfigured } from './protocol';
+import {
+  createFamily,
+  executeFamilyBuy,
+  executeFamilySell,
+  executeFamilySwap,
+  quoteFamilyBuy,
+  type FamilyBuyQuote,
+  type FamilySellQuote,
+  type FamilyState,
+} from './family';
+import {
+  CHAINS,
+  getChainRpcUrl,
+  getProgramId,
+  getRpcUrl,
+  isChainConfigured,
+  isProgramConfigured,
+  type ChainId,
+} from './protocol';
 import { createPoofUmi, type PoofUmi } from './umi';
 
 /**
@@ -33,6 +51,10 @@ export interface ChainResult {
   /** Base58 signature of the landed transaction. */
   signature: string | null;
 }
+
+/* ------------------------------------------------------------------ */
+/* LEGACY (old 3-token design). Kept so existing pages keep working.   */
+/* ------------------------------------------------------------------ */
 
 export function previewCoordinatedBuy(
   state: EngineState,
@@ -89,4 +111,100 @@ export async function executeSellOnChain(
   // Build + send sell tx (independent: one pool;
   // coordinated: trader leg + protocol inventory matching legs).
   throw new Error('Program not configured — set NEXT_PUBLIC_POOF_PROGRAM_ID.');
+}
+
+/* ------------------------------------------------------------------ */
+/* Token families (the new design). Simulation until contracts exist.  */
+/* ------------------------------------------------------------------ */
+
+/** A Solana wallet adapter, or any wallet object that exposes an address (EVM). */
+export type FamilyWallet = WalletAdapter | { address: string } | null;
+
+export interface FamilyChainResult {
+  chain: ChainId;
+  mode: ExecutionMode;
+  /** Solana signature or EVM transaction hash. Null in simulation. */
+  txId: string | null;
+}
+
+export function getFamilyExecutionMode(chainId: ChainId): ExecutionMode {
+  if (!isChainConfigured(chainId)) return 'simulation';
+  const rpc = getChainRpcUrl(chainId);
+  if (chainId === 'solana') return rpc.includes('devnet') ? 'devnet' : 'mainnet';
+  return rpc.includes('testnet') || rpc.includes('sepolia') ? 'devnet' : 'mainnet';
+}
+
+function notWired(chainId: ChainId): never {
+  throw new Error(`${CHAINS[chainId].label} contract calls are not wired yet.`);
+}
+
+export function previewFamilyBuy(
+  state: FamilyState,
+  nameIndex: number,
+  amountUsd: number,
+): FamilyBuyQuote {
+  return quoteFamilyBuy(state, nameIndex, amountUsd);
+}
+
+/** Launch a family of 1–10 names on the chosen chain. The first name is the main token. */
+export async function launchFamilyOnChain(
+  chainId: ChainId,
+  defs: { name: string; ticker: string }[],
+  wallet: FamilyWallet,
+): Promise<{ state: FamilyState; chain: FamilyChainResult }> {
+  const mode = getFamilyExecutionMode(chainId);
+  if (mode === 'simulation' || !wallet) {
+    return {
+      state: createFamily(defs),
+      chain: { chain: chainId, mode: 'simulation', txId: null },
+    };
+  }
+  return notWired(chainId);
+}
+
+export async function buyFamilyOnChain(
+  chainId: ChainId,
+  state: FamilyState,
+  nameIndex: number,
+  amountUsd: number,
+  wallet: FamilyWallet,
+): Promise<{ state: FamilyState; quote: FamilyBuyQuote; chain: FamilyChainResult }> {
+  const mode = getFamilyExecutionMode(chainId);
+  if (mode === 'simulation' || !wallet) {
+    const { state: next, quote } = executeFamilyBuy(state, nameIndex, amountUsd);
+    return { state: next, quote, chain: { chain: chainId, mode: 'simulation', txId: null } };
+  }
+  return notWired(chainId);
+}
+
+export async function sellFamilyOnChain(
+  chainId: ChainId,
+  state: FamilyState,
+  nameIndex: number,
+  amountTokens: number,
+  wallet: FamilyWallet,
+): Promise<{ state: FamilyState; quote: FamilySellQuote; chain: FamilyChainResult }> {
+  const mode = getFamilyExecutionMode(chainId);
+  if (mode === 'simulation' || !wallet) {
+    const { state: next, quote } = executeFamilySell(state, nameIndex, amountTokens);
+    return { state: next, quote, chain: { chain: chainId, mode: 'simulation', txId: null } };
+  }
+  return notWired(chainId);
+}
+
+/** Swap one name for another at 1:1. Price and family supply do not change. */
+export async function swapFamilyNameOnChain(
+  chainId: ChainId,
+  state: FamilyState,
+  fromIndex: number,
+  toIndex: number,
+  amountTokens: number,
+  wallet: FamilyWallet,
+): Promise<{ state: FamilyState; chain: FamilyChainResult }> {
+  const mode = getFamilyExecutionMode(chainId);
+  if (mode === 'simulation' || !wallet) {
+    const { state: next } = executeFamilySwap(state, fromIndex, toIndex, amountTokens);
+    return { state: next, chain: { chain: chainId, mode: 'simulation', txId: null } };
+  }
+  return notWired(chainId);
 }
