@@ -20,8 +20,6 @@ export type StatusFilter = "all" | FamilyStatus;
 
 export const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
   { key: "all", label: "All" },
-  { key: "active", label: "Active" },
-  { key: "full", label: "Full" },
 ];
 
 export const STATUS_LABEL: Record<FamilyStatus, string> = {
