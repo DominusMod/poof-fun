@@ -16,9 +16,11 @@ import {
   FAMILY_SUPPLY_CAP,
   MAX_FAMILY_NAMES,
   MIN_FAMILY_NAMES,
+  getTreasuryAddress,
+  launchCostUsd,
   type ChainId,
 } from "@/lib/protocol";
-import { fmtPrice, fmtTokens } from "@/lib/format";
+import { fmtPrice, fmtTokens, fmtUsd } from "@/lib/format";
 import { Card, CardHead, Chip, Field, inputStyle, Notice, PrimaryButton } from "@/components/ui";
 
 const ORDINALS = [
@@ -56,6 +58,8 @@ export default function CreatePage() {
   const [pending, setPending] = useState(false);
 
   const visible = names.slice(0, nameCount);
+  const cost = launchCostUsd(chain, nameCount);
+  const treasury = getTreasuryAddress(chain);
 
   function setName(i: number, patch: Partial<NameDraft>) {
     setNames((prev) => prev.map((n, j) => (j === i ? { ...n, ...patch } : n)));
@@ -245,10 +249,24 @@ export default function CreatePage() {
                 <dt>Trade fee (buys only)</dt>
                 <dd className="tnum">{(FAMILY_FEE_BPS / 100).toFixed(2)}%</dd>
               </div>
+              <div className="flex justify-between gap-2">
+                <dt>Deploy fee</dt>
+                <dd className="tnum">{fmtUsd(cost.deployFee)}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Network gas (est., {nameCount} {nameCount === 1 ? "name" : "names"})</dt>
+                <dd className="tnum">{fmtUsd(cost.gas)}</dd>
+              </div>
+              <div className="flex justify-between gap-2 border-t pt-1.5" style={{ borderColor: "var(--line)" }}>
+                <dt className="font-semibold" style={{ color: "var(--text)" }}>Total to launch</dt>
+                <dd className="tnum font-semibold" style={{ color: "var(--text)" }}>{fmtUsd(cost.total)}</dd>
+              </div>
             </dl>
             <p className="mt-3" style={{ color: "var(--text-3)" }}>
               One transaction creates the family contract and all the name tokens. Nothing is
-              pre-minted.
+              pre-minted. The deploy fee and the {((FAMILY_FEE_BPS / 100).toFixed(2))}% buy fee go to
+              the treasury{treasury ? ` (${treasury.slice(0, 4)}…${treasury.slice(-4)})` : ""}; gas
+              goes to the network.
             </p>
           </div>
         </Card>

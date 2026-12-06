@@ -13,8 +13,17 @@ export const FAMILY_SUPPLY_CAP = 1_000_000_000;
 export const MAX_FAMILY_NAMES = 10;
 export const MIN_FAMILY_NAMES = 1;
 
-/** One trading fee, taken on buys only, in basis points (100 = 1%). */
+/** One trading fee, taken on buys only, in basis points (100 = 1%). Goes to the treasury. */
 export const FAMILY_FEE_BPS = Number(process.env.NEXT_PUBLIC_FAMILY_FEE_BPS ?? 100);
+
+/** Flat protocol fee to deploy a family, in USD, charged on top of network gas. */
+export const DEPLOY_FEE_USD = Number(process.env.NEXT_PUBLIC_DEPLOY_FEE_USD ?? 0);
+
+/** Rough network gas per name, in USD. A family pays this × name count. */
+export const GAS_PER_NAME_USD: Record<ChainId, number> = {
+  solana: Number(process.env.NEXT_PUBLIC_GAS_PER_NAME_SOLANA_USD ?? 0.02),
+  robinhood: Number(process.env.NEXT_PUBLIC_GAS_PER_NAME_EVM_USD ?? 0.15),
+};
 
 /** Curve: price starts here when family supply is 0 (USD). */
 export const CURVE_START_PRICE_USD = Number(
@@ -82,11 +91,29 @@ export function isChainConfigured(chain: ChainId): boolean {
   return getFamilyContract(chain).length > 0;
 }
 
+/** Treasury wallet that receives the buy fee and the deploy fee. Empty until set. */
+export function getTreasuryAddress(chain: ChainId): string {
+  if (chain === "solana") return process.env.NEXT_PUBLIC_TREASURY_SOLANA ?? "";
+  return process.env.NEXT_PUBLIC_TREASURY_EVM ?? "";
+}
+
+/** What a creator pays to launch: flat deploy fee + estimated network gas. */
+export function launchCostUsd(chain: ChainId, nameCount: number): {
+  deployFee: number;
+  gas: number;
+  total: number;
+} {
+  const gas = GAS_PER_NAME_USD[chain] * nameCount;
+  return { deployFee: DEPLOY_FEE_USD, gas, total: DEPLOY_FEE_USD + gas };
+}
+
 export const PROTOCOL_CONFIG = {
   FAMILY_SUPPLY_CAP,
   MIN_FAMILY_NAMES,
   MAX_FAMILY_NAMES,
   FAMILY_FEE_BPS,
+  DEPLOY_FEE_USD,
+  GAS_PER_NAME_USD,
   CURVE_START_PRICE_USD,
   CURVE_END_PRICE_USD,
   rpcUrl: getRpcUrl(),
