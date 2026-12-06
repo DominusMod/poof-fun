@@ -1,6 +1,10 @@
 "use client";
 
 import type { WalletAdapter } from '@solana/wallet-adapter-base';
+import { generateSigner, lamports, publicKey, transactionBuilder } from '@metaplex-foundation/umi';
+import { base58 } from '@metaplex-foundation/umi/serializers';
+import { createMint, transferSol } from '@metaplex-foundation/mpl-toolbox';
+import { createMetadataAccountV3 } from '@metaplex-foundation/mpl-token-metadata';
 import {
   createFamily,
   executeFamilyBuy,
@@ -13,12 +17,15 @@ import {
 } from './family';
 import {
   CHAINS,
+  DEPLOY_FEE_PER_NAME_USD,
   getChainRpcUrl,
   getRpcUrl,
+  getTreasuryAddress,
   isChainConfigured,
   isProgramConfigured,
   type ChainId,
 } from './protocol';
+import { getSolPriceUsd, usdToLamports } from './price';
 import { createPoofUmi, type PoofUmi } from './umi';
 
 /**
@@ -84,7 +91,13 @@ export function previewFamilyBuy(
   return quoteFamilyBuy(state, nameIndex, amountUsd);
 }
 
-/** Launch a family of 1–10 names on the chosen chain. The first name is the main token. */
+/**
+ * Launch a family of 1–10 names on the chosen chain. The first name is the main token.
+ *
+ * Solana: one transaction creates every SPL mint + metadata and pays the deploy
+ * fee (USD→SOL at market price) to the treasury. The family curve program is
+ * invoked once its ID is configured; until then this stays in simulation.
+ */
 export async function launchFamilyOnChain(
   chainId: ChainId,
   defs: { name: string; ticker: string }[],
@@ -97,7 +110,58 @@ export async function launchFamilyOnChain(
       chain: { chain: chainId, mode: 'simulation', txId: null },
     };
   }
-  return notWired(chainId);
+  if (chainId !== 'solana') return notWired(chainId);
+
+  const adapter = wallet as WalletAdapter;
+  const umi = createPoofUmi(adapter);
+  const treasury = getTreasuryAddress('solana');
+  if (!treasury) throw new Error('Treasury address is not configured.');
+
+  const solPrice = await getSolPriceUsd();
+  const feeLamports = usdToLamports(DEPLOY_FEE_PER_NAME_USD * defs.length, solPrice);
+
+  const mints = defs.map(() => generateSigner(umi));
+  let builder = transactionBuilder();
+  for (let i = 0; i < defs.length; i++) {
+    builder = builder.add(
+      createMint(umi, {
+        mint: mints[i],
+        decimals: 6,
+        mintAuthority: umi.identity.publicKey,
+        freezeAuthority: null,
+      }),
+    );
+    builder = builder.add(
+      createMetadataAccountV3(umi, {
+        mint: mints[i].publicKey,
+        mintAuthority: umi.identity,
+        data: {
+          name: defs[i].name,
+          symbol: defs[i].ticker,
+          uri: '',
+          sellerFeeBasisPoints: 0,
+          creators: null,
+          collection: null,
+          uses: null,
+        },
+        isMutable: true,
+        collectionDetails: null,
+      }),
+    );
+  }
+  if (feeLamports > 0) {
+    builder = builder.add(
+      transferSol(umi, {
+        source: umi.identity,
+        destination: publicKey(treasury),
+        amount: lamports(feeLamports),
+      }),
+    );
+  }
+
+  const { signature } = await builder.sendAndConfirm(umi);
+  const txId = base58.deserialize(signature)[0];
+  return { state: createFamily(defs), chain: { chain: chainId, mode, txId } };
 }
 
 export async function buyFamilyOnChain(

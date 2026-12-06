@@ -16,8 +16,13 @@ export const MIN_FAMILY_NAMES = 1;
 /** One trading fee, taken on buys only, in basis points (100 = 1%). Goes to the treasury. */
 export const FAMILY_FEE_BPS = Number(process.env.NEXT_PUBLIC_FAMILY_FEE_BPS ?? 100);
 
-/** Flat protocol fee to deploy a family, in USD, charged on top of network gas. */
-export const DEPLOY_FEE_USD = Number(process.env.NEXT_PUBLIC_DEPLOY_FEE_USD ?? 0);
+/**
+ * Protocol deploy fee per name, in USD. Charged on top of network gas and paid
+ * in the chain's native token at market price (e.g. $1.50/name worth of SOL).
+ */
+export const DEPLOY_FEE_PER_NAME_USD = Number(
+  process.env.NEXT_PUBLIC_DEPLOY_FEE_PER_NAME_USD ?? 1.5,
+);
 
 /**
  * Rough network gas per name, in USD. A family pays this × name count.
@@ -101,14 +106,15 @@ export function getTreasuryAddress(chain: ChainId): string {
   return process.env.NEXT_PUBLIC_TREASURY_EVM ?? "";
 }
 
-/** What a creator pays to launch: flat deploy fee + estimated network gas. */
+/** What a creator pays to launch: deploy fee + estimated network gas, in USD. */
 export function launchCostUsd(chain: ChainId, nameCount: number): {
   deployFee: number;
   gas: number;
   total: number;
 } {
+  const deployFee = DEPLOY_FEE_PER_NAME_USD * nameCount;
   const gas = GAS_PER_NAME_USD[chain] * nameCount;
-  return { deployFee: DEPLOY_FEE_USD, gas, total: DEPLOY_FEE_USD + gas };
+  return { deployFee, gas, total: deployFee + gas };
 }
 
 export const PROTOCOL_CONFIG = {
@@ -116,7 +122,7 @@ export const PROTOCOL_CONFIG = {
   MIN_FAMILY_NAMES,
   MAX_FAMILY_NAMES,
   FAMILY_FEE_BPS,
-  DEPLOY_FEE_USD,
+  DEPLOY_FEE_PER_NAME_USD,
   GAS_PER_NAME_USD,
   CURVE_START_PRICE_USD,
   CURVE_END_PRICE_USD,

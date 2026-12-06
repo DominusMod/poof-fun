@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
@@ -21,6 +21,7 @@ import {
   type ChainId,
 } from "@/lib/protocol";
 import { fmtPrice, fmtTokens, fmtUsd } from "@/lib/format";
+import { getSolPriceUsd, usdToLamports } from "@/lib/price";
 import { Card, CardHead, Chip, Field, inputStyle, Notice, PrimaryButton } from "@/components/ui";
 
 const ORDINALS = [
@@ -60,6 +61,18 @@ export default function CreatePage() {
   const visible = names.slice(0, nameCount);
   const cost = launchCostUsd(chain, nameCount);
   const treasury = getTreasuryAddress(chain);
+  const [solPrice, setSolPrice] = useState<number | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    getSolPriceUsd().then((p) => alive && setSolPrice(p));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const deployLamports = solPrice ? usdToLamports(cost.deployFee, solPrice) : 0;
+  const deploySol = deployLamports / 1_000_000_000;
 
   function setName(i: number, patch: Partial<NameDraft>) {
     setNames((prev) => prev.map((n, j) => (j === i ? { ...n, ...patch } : n)));
@@ -251,7 +264,10 @@ export default function CreatePage() {
               </div>
               <div className="flex justify-between gap-2">
                 <dt>Deploy fee</dt>
-                <dd className="tnum">{fmtUsd(cost.deployFee)}</dd>
+                <dd className="tnum">
+                  {fmtUsd(cost.deployFee)}
+                  {chain === "solana" && solPrice ? ` (${deploySol.toFixed(4)} SOL)` : ""}
+                </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt>Network gas (est., {nameCount} {nameCount === 1 ? "name" : "names"})</dt>
