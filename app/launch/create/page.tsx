@@ -106,7 +106,7 @@ export default function CreatePage() {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6">
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">Launch a family</h1>
+        <h1 className="font-display text-2xl font-bold sm:text-3xl">Launch</h1>
         <p className="mt-1 text-sm" style={{ color: "var(--text-2)" }}>
           One price, one supply count, one pot. Read more in the{" "}
           <Link href="/docs" className="font-semibold underline underline-offset-2">
@@ -257,7 +257,7 @@ export default function CreatePage() {
 
         <div>
           <PrimaryButton type="submit" disabled={pending}>
-            {pending ? "Signing…" : "Launch family"}
+            {pending ? "Signing…" : "Deploy"}
           </PrimaryButton>
         </div>
       </form>
