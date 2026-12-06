@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { draftToNarrative, loadLaunches, type LaunchDraft } from "@/lib/launches";
-import { NarrativeCards, NarrativeTable } from "@/components/NarrativeList";
+import { draftToFamily, loadLaunches, type LaunchDraft } from "@/lib/launches";
+import { FamilyCards, FamilyTable } from "@/components/FamilyList";
 import { Card, EmptyState, PrimaryButton } from "@/components/ui";
 
 export default function MinePage() {
@@ -13,14 +13,14 @@ export default function MinePage() {
     setDrafts(loadLaunches());
   }, []);
 
-  const items = (drafts ?? []).map(draftToNarrative);
+  const items = (drafts ?? []).map(draftToFamily);
 
   return (
     <div>
       <div className="mb-6">
         <h1 className="font-display text-2xl font-bold sm:text-3xl">My launches</h1>
         <p className="mt-1 text-sm" style={{ color: "var(--text-2)" }}>
-          Narratives launched from this browser.
+          Families launched from this browser.
         </p>
       </div>
 
@@ -32,18 +32,18 @@ export default function MinePage() {
         <Card>
           <EmptyState
             title="No launches yet"
-            body="Create your first narrative — name it, pick up to 3 tokens for the basket, and set the buy allocation."
+            body="Create your first family — pick a chain, name it, and add up to 10 names with tickers."
             action={
               <Link href="/launch/create">
-                <PrimaryButton>Create narrative</PrimaryButton>
+                <PrimaryButton>Launch a family</PrimaryButton>
               </Link>
             }
           />
         </Card>
       ) : (
         <>
-          <NarrativeTable items={items} />
-          <NarrativeCards items={items} />
+          <FamilyTable items={items} />
+          <FamilyCards items={items} />
         </>
       )}
     </div>

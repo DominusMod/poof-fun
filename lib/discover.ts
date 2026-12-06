@@ -1,4 +1,5 @@
-import { graduationStatus, narrativeStartCap, type Narrative } from "./mock";
+import { familyMarketCap, familyStatus, type FamilyStatus } from "./family";
+import { familyHolders, familyStateOf, type Family } from "./mock";
 
 /* ---------- list sorting ---------- */
 
@@ -13,31 +14,44 @@ export const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "newest", label: "Newest" },
 ];
 
-/* ---------- graduation-status filter ---------- */
+/* ---------- fill-status filter ---------- */
 
-export type StatusFilter = "all" | "bonding" | "graduating" | "graduated";
+export type StatusFilter = "all" | FamilyStatus;
 
 export const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
   { key: "all", label: "All" },
-  { key: "bonding", label: "Bonding" },
-  { key: "graduating", label: "Graduating" },
-  { key: "graduated", label: "Graduated" },
+  { key: "active", label: "Active" },
+  { key: "full", label: "Full" },
 ];
 
-export function filterByStatus(items: Narrative[], status: StatusFilter): Narrative[] {
-  if (status === "all") return items;
-  return items.filter((n) => graduationStatus(n) === status);
+export const STATUS_LABEL: Record<FamilyStatus, string> = {
+  active: "Active",
+  full: "Full",
+};
+
+/** Family market cap: one price × one family supply, the same for every name. */
+export function familyMcap(f: Family): number {
+  return familyMarketCap(familyStateOf(f));
 }
 
-export function sortNarratives(items: Narrative[], sort: SortKey): Narrative[] {
+export function familyStatusOf(f: Family): FamilyStatus {
+  return familyStatus(familyStateOf(f));
+}
+
+export function filterByStatus(items: Family[], status: StatusFilter): Family[] {
+  if (status === "all") return items;
+  return items.filter((f) => familyStatusOf(f) === status);
+}
+
+export function sortFamilies(items: Family[], sort: SortKey): Family[] {
   const arr = [...items];
   switch (sort) {
     case "mcap":
-      return arr.sort((a, b) => narrativeStartCap(b) - narrativeStartCap(a));
+      return arr.sort((a, b) => familyMcap(b) - familyMcap(a));
     case "volume":
       return arr.sort((a, b) => b.volume24h - a.volume24h);
     case "holders":
-      return arr.sort((a, b) => b.holders - a.holders);
+      return arr.sort((a, b) => familyHolders(b) - familyHolders(a));
     case "gainers":
       return arr.sort((a, b) => b.change24h - a.change24h);
     case "losers":

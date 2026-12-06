@@ -20,13 +20,12 @@ export const MENU_SECTIONS: MenuSection[] = [
     title: 'Portfolio',
     links: [
       { href: '/portfolio/holdings', label: 'Holdings' },
-      { href: '/portfolio/rewards', label: 'Rewards' },
     ],
   },
   {
     title: 'Launch',
     links: [
-      { href: '/launch/create', label: 'New narrative' },
+      { href: '/launch/create', label: 'New family' },
       { href: '/launch/mine', label: 'My launches' },
     ],
   },
@@ -44,7 +43,7 @@ export function docsMenuSection(docs: DocMeta[]): MenuSection {
   return {
     title: 'Docs',
     links: docs.map((d) => ({
-      href: d.slug === 'introduction' ? '/docs' : `/docs/${d.slug}`,
+      href: d.slug === 'token-families' ? '/docs' : `/docs/${d.slug}`,
       label: d.title,
     })),
   };

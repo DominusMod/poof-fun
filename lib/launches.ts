@@ -1,22 +1,23 @@
 "use client";
 
-import type { Narrative } from "./mock";
+import type { Family } from "./mock";
+import type { ChainId } from "./protocol";
 
 /**
- * Local drafts created via Launch → Create narrative, persisted to
- * localStorage. Mock only — nothing is deployed on-chain.
+ * Local drafts created via Launch → New family, persisted to localStorage.
+ * Mock only — nothing is deployed on-chain.
  */
 
-const KEY = "poof-fun-launches-v1";
+const KEY = "poof-fun-families-v2";
 
 export interface LaunchDraft {
   slug: string;
   name: string;
   description: string;
+  chain: ChainId;
   createdAt: string;
-  /** One allocation leg per basket token; must total 100. */
-  allocation: number[];
-  tokens: Narrative["tokens"];
+  /** 1–10 names. The first is the main token (#1). */
+  names: { name: string; ticker: string }[];
 }
 
 export function slugify(name: string): string {
@@ -25,7 +26,7 @@ export function slugify(name: string): string {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
-      .slice(0, 48) || "narrative";
+      .slice(0, 48) || "family";
   return `${base}-${Date.now().toString(36)}`;
 }
 
@@ -56,16 +57,18 @@ export function getLaunch(slug: string): LaunchDraft | undefined {
   return loadLaunches().find((l) => l.slug === slug);
 }
 
-export function draftToNarrative(d: LaunchDraft): Narrative {
+/** A freshly launched family: nothing pre-minted, empty pot. */
+export function draftToFamily(d: LaunchDraft): Family {
   return {
     slug: d.slug,
     name: d.name,
     description: d.description,
+    chain: d.chain,
     createdAt: d.createdAt,
     volume24h: 0,
     change24h: 0,
-    holders: 0,
-    tokens: d.tokens,
-    allocation: d.allocation,
+    names: d.names.map((n) => ({ ...n, supply: 0, holders: 0 })),
+    pot: 0,
+    fees: 0,
   };
 }

@@ -71,7 +71,6 @@ const dropLinks = [
 { href: '/discover/trending', label: 'Explore', active: exploreActive },
 { href: '/launch/create', label: 'Launch', active: launchActive },
 { href: '/portfolio/holdings', label: 'Portfolio', active: portfolioActive },
-{ href: '/portfolio/rewards', label: 'Rewards', active: portfolioActive },
 ];
 
 return (
@@ -129,14 +128,6 @@ className="rounded-full px-4 py-2 text-sm font-medium"
 style={linkStyle(portfolioActive)}
 >
 Portfolio
-</Link>
-<Link
-href="/portfolio/rewards"
-aria-current={portfolioActive ? 'page' : undefined}
-className="rounded-full px-4 py-2 text-sm font-medium"
-style={linkStyle(portfolioActive)}
->
-Rewards
 </Link>
 </nav>
 

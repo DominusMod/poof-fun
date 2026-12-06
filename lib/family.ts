@@ -23,8 +23,6 @@ import {
   CURVE_START_PRICE_USD,
   FAMILY_FEE_BPS,
   FAMILY_SUPPLY_CAP,
-  GRADUATING_FRACTION,
-  GRADUATION_THRESHOLD_USD,
   MAX_FAMILY_NAMES,
   MIN_FAMILY_NAMES,
 } from "./protocol";
@@ -324,31 +322,24 @@ export function executeFamilySwap(
   };
 }
 
-/* ---------- graduation ---------- */
+/* ---------- fill ---------- */
 
-export type GraduationStatus = "active" | "graduating" | "graduated";
+export type FamilyStatus = "active" | "full";
 
-/**
- * Where the family stands against the graduation threshold (family market cap).
- * What happens to each name after graduating is still an open design question;
- * this engine keeps trading on the curve.
- */
-export function graduationStatus(
+/** A family is full once family supply reaches the cap. */
+export function familyStatus(
   state: FamilyState,
   curve: CurveParams = DEFAULT_CURVE,
-): GraduationStatus {
-  const cap = familyMarketCap(state, curve);
-  if (cap >= GRADUATION_THRESHOLD_USD) return "graduated";
-  if (cap >= GRADUATION_THRESHOLD_USD * GRADUATING_FRACTION) return "graduating";
-  return "active";
+): FamilyStatus {
+  return familySupply(state) >= curve.cap ? "full" : "active";
 }
 
-/** 0 to 1+ progress toward the graduation threshold. */
-export function graduationProgress(
+/** 0 to 1 progress toward the 1B family cap. */
+export function fillProgress(
   state: FamilyState,
   curve: CurveParams = DEFAULT_CURVE,
 ): number {
-  return familyMarketCap(state, curve) / GRADUATION_THRESHOLD_USD;
+  return Math.min(familySupply(state) / curve.cap, 1);
 }
 
 /* ---------- safety check ---------- */

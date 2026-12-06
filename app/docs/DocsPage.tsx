@@ -12,7 +12,7 @@ export default function DocsPage({ slug }: { slug: string }) {
   const idx = docs.findIndex((d) => d.slug === slug);
   const prev = idx > 0 ? docs[idx - 1] : undefined;
   const next = idx < docs.length - 1 ? docs[idx + 1] : undefined;
-  const hrefOf = (s: string) => (s === "introduction" ? "/docs" : `/docs/${s}`);
+  const hrefOf = (s: string) => (s === "token-families" ? "/docs" : `/docs/${s}`);
 
   return (
     <DocsShell

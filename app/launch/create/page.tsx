@@ -1,26 +1,26 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  MAX_TOKENS,
-  MIN_TOKENS,
-  assertAllocation,
-  defaultAllocation,
-  type FeeDestination,
-} from "@/lib/engine";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { createFamily } from "@/lib/family";
 import { addLaunch } from "@/lib/launches";
-import { FEE_DESTINATION_LABEL, TOKEN_COLORS } from "@/lib/mock";
-import { Card, CardHead, Field, inputStyle, Notice, PrimaryButton } from "@/components/ui";
+import { launchFamilyOnChain } from "@/lib/program";
+import {
+  CHAIN_IDS,
+  CHAINS,
+  CURVE_START_PRICE_USD,
+  FAMILY_FEE_BPS,
+  FAMILY_SUPPLY_CAP,
+  MAX_FAMILY_NAMES,
+  MIN_FAMILY_NAMES,
+  type ChainId,
+} from "@/lib/protocol";
+import { fmtPrice, fmtTokens } from "@/lib/format";
+import { Card, CardHead, Chip, Field, inputStyle, Notice, PrimaryButton } from "@/components/ui";
 
-const FEE_OPTIONS: FeeDestination[] = ["holder", "creator", "buyback"];
-
-function tokenLabel(i: number): string {
-  return `Token ${i + 1}`;
-}
-
-/** Ordinal words for the first ten token placeholders. */
 const ORDINALS = [
   "First",
   "Second",
@@ -34,148 +34,102 @@ const ORDINALS = [
   "Tenth",
 ] as const;
 
-interface TokenDraft {
+interface NameDraft {
   name: string;
   ticker: string;
-  fee: FeeDestination;
-  startCap: string;
-  alloc: string;
 }
 
-const DEFAULT_FEES: FeeDestination[] = ["holder", "creator", "buyback"];
-
-/**
- * Starting caps sized so a fresh basket lands in "bonding" (well under the
- * $20K threshold). Cycles for baskets larger than three.
- */
-function defaultStartCap(i: number): string {
-  const base = [5000, 4000, 3000][i % 3];
-  const scale = Math.floor(i / 3);
-  return String(Math.max(500, Math.round(base / (scale + 1))));
-}
-
-const blankToken = (i: number, count: number): TokenDraft => ({
-  name: "",
-  ticker: "",
-  fee: DEFAULT_FEES[i % DEFAULT_FEES.length],
-  startCap: defaultStartCap(i),
-  alloc: String(defaultAllocation(count)[i]),
-});
+const blankName = (): NameDraft => ({ name: "", ticker: "" });
 
 export default function CreatePage() {
   const router = useRouter();
-  const [narrativeName, setNarrativeName] = useState("");
-  const [narrativeDesc, setNarrativeDesc] = useState("");
-  const [tokenCount, setTokenCount] = useState<number>(MAX_TOKENS);
-  const [tokens, setTokens] = useState<TokenDraft[]>(() =>
-    Array.from({ length: MAX_TOKENS }, (_, i) => blankToken(i, MAX_TOKENS)),
+  const { wallet, connected } = useWallet();
+  const { setVisible } = useWalletModal();
+  const [chain, setChain] = useState<ChainId>("solana");
+  const [familyName, setFamilyName] = useState("");
+  const [narrative, setNarrative] = useState("");
+  const [nameCount, setNameCount] = useState<number>(3);
+  const [names, setNames] = useState<NameDraft[]>(() =>
+    Array.from({ length: MAX_FAMILY_NAMES }, blankName),
   );
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
-  const visible = tokens.slice(0, tokenCount);
-  const allocTotal = useMemo(
-    () => visible.reduce((s, t) => s + (parseFloat(t.alloc) || 0), 0),
-    [visible],
-  );
-  const allocValid = Math.abs(allocTotal - 100) < 1e-9;
+  const visible = names.slice(0, nameCount);
 
-  function setToken(i: number, patch: Partial<TokenDraft>) {
-    setTokens((prev) => prev.map((t, j) => (j === i ? { ...t, ...patch } : t)));
+  function setName(i: number, patch: Partial<NameDraft>) {
+    setNames((prev) => prev.map((n, j) => (j === i ? { ...n, ...patch } : n)));
   }
 
-  function resizeBasket(count: number) {
-    setTokenCount(count);
-    setTokens((prev) => {
-      const next: TokenDraft[] = Array.from(
-        { length: count },
-        (_, i) => prev[i] ?? blankToken(i, count),
-      );
-      const defaults = defaultAllocation(count);
-      return next.map((t, i) => ({ ...t, alloc: String(defaults[i]) }));
-    });
+  function resize(count: number) {
+    setNameCount(count);
+    setNames((prev) => Array.from({ length: count }, (_, i) => prev[i] ?? blankName()));
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!narrativeName.trim()) return setError("Give your narrative a name.");
-    for (let i = 0; i < tokenCount; i++) {
-      if (!tokens[i].name.trim()) return setError(`Token ${tokenLabel(i)} needs a name.`);
-      if (!tokens[i].ticker.trim()) return setError(`Token ${tokenLabel(i)} needs a ticker.`);
-      const cap = parseFloat(tokens[i].startCap);
-      if (!isFinite(cap) || cap <= 0) return setError(`Token ${tokenLabel(i)} needs a starting market cap above zero.`);
+    if (!familyName.trim()) return setError("Give your family a name.");
+    const defs = visible.map((n) => ({ name: n.name.trim(), ticker: n.ticker.trim().toUpperCase() }));
+    for (let i = 0; i < defs.length; i++) {
+      if (!defs[i].name) return setError(`Name ${i + 1} needs a name.`);
+      if (!defs[i].ticker) return setError(`Name ${i + 1} needs a ticker.`);
     }
-    const alloc = tokens.slice(0, tokenCount).map((t) => parseFloat(t.alloc) || 0);
     try {
-      assertAllocation(alloc, tokenCount);
-    } catch {
-      return setError(`Buy allocation must total 100 percent — currently ${allocTotal.toFixed(2)}%.`);
+      createFamily(defs);
+    } catch (err) {
+      return setError(err instanceof Error ? err.message : "Check the names and tickers.");
     }
-    const slug = addLaunch({
-      name: narrativeName.trim(),
-      description: narrativeDesc.trim() || "A brand-new poof.fun narrative.",
-      allocation: alloc,
-      tokens: tokens.slice(0, tokenCount).map((t) => ({
-        name: t.name.trim(),
-        ticker: t.ticker.trim().toUpperCase(),
-        feeDestination: t.fee,
-        startMarketCap: parseFloat(t.startCap),
-      })),
-    });
-    router.push(`/narrative/${slug}`);
+    if (!connected) {
+      setError("Connect a wallet to sign the launch.");
+      setVisible(true);
+      return;
+    }
+    setPending(true);
+    try {
+      // One transaction creates the family contract and all the name tokens.
+      await launchFamilyOnChain(chain, defs, wallet?.adapter ?? null);
+      const slug = addLaunch({
+        name: familyName.trim(),
+        description: narrative.trim() || "A brand-new poof.fun family.",
+        chain,
+        names: defs,
+      });
+      router.push(`/narrative/${slug}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Launch failed.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6">
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">Deploy</h1>
+        <h1 className="font-display text-2xl font-bold sm:text-3xl">Launch a family</h1>
         <p className="mt-1 text-sm" style={{ color: "var(--text-2)" }}>
-          Read more about deployment{" "}
-          <Link href="/docs/creator-launch-guide" className="font-semibold underline underline-offset-2">
-            Docs
+          One price, one supply count, one pot. Read more in the{" "}
+          <Link href="/docs" className="font-semibold underline underline-offset-2">
+            docs
           </Link>
+          .
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-5">
         <Card>
-          <CardHead title="Narrative" />
+          <CardHead title="Chain" />
           <div className="flex flex-col gap-4 p-4 sm:p-5">
-            <Field label="Name">
-              <input
-                className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
-                style={inputStyle}
-                placeholder="e.g. BREAKTHROUGH ENERGY"
-                value={narrativeName}
-                onChange={(e) => setNarrativeName(e.target.value)}
-              />
-            </Field>
-            <Field label="Description">
-              <textarea
-                className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
-                style={inputStyle}
-                rows={3}
-                placeholder="What ties this basket together?"
-                value={narrativeDesc}
-                onChange={(e) => setNarrativeDesc(e.target.value)}
-              />
-            </Field>
-          </div>
-        </Card>
-
-        <Card>
-          <CardHead title="Basket size" />
-          <div className="flex flex-col gap-4 p-4 sm:p-5">
-            <Field label="Number of tokens">
+            <Field label="A family lives on one chain">
               <select
                 className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
                 style={inputStyle}
-                value={tokenCount}
-                onChange={(e) => resizeBasket(parseInt(e.target.value, 10))}
+                value={chain}
+                onChange={(e) => setChain(e.target.value as ChainId)}
               >
-                {Array.from({ length: MAX_TOKENS }, (_, n) => n + MIN_TOKENS).map((n) => (
-                  <option key={n} value={n}>
-                    {n} {n === 1 ? "token" : "tokens"}
+                {CHAIN_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {CHAINS[id].label}
                   </option>
                 ))}
               </select>
@@ -183,102 +137,128 @@ export default function CreatePage() {
           </div>
         </Card>
 
-        {visible.map((t, i) => (
+        <Card>
+          <CardHead title="Family" />
+          <div className="flex flex-col gap-4 p-4 sm:p-5">
+            <Field label="Family name">
+              <input
+                className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
+                style={inputStyle}
+                placeholder="e.g. POOF"
+                value={familyName}
+                onChange={(e) => setFamilyName(e.target.value)}
+              />
+            </Field>
+            <Field label="Narrative">
+              <textarea
+                className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
+                style={inputStyle}
+                rows={3}
+                placeholder="What ties these names together?"
+                value={narrative}
+                onChange={(e) => setNarrative(e.target.value)}
+              />
+            </Field>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHead title="Names" aside={<Chip>{nameCount} of {MAX_FAMILY_NAMES}</Chip>} />
+          <div className="flex flex-col gap-4 p-4 sm:p-5">
+            <Field label="How many names">
+              <select
+                className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
+                style={inputStyle}
+                value={nameCount}
+                onChange={(e) => resize(parseInt(e.target.value, 10))}
+              >
+                {Array.from({ length: MAX_FAMILY_NAMES }, (_, n) => n + MIN_FAMILY_NAMES).map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 1 ? "name" : "names"}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <p className="text-[13px]" style={{ color: "var(--text-3)" }}>
+              The first name is the main token (#1). Each name is its own token with its own
+              contract address.
+            </p>
+          </div>
+        </Card>
+
+        {visible.map((n, i) => (
           <Card key={i}>
             <CardHead
-              title={tokenLabel(i)}
-              aside={
-                <span
-                  className="inline-block h-3 w-3 rounded-full"
-                  style={{ background: TOKEN_COLORS[i % TOKEN_COLORS.length] }}
-                  aria-hidden
-                />
-              }
+              title={`Name ${i + 1}${i === 0 ? " — main token" : ""}`}
+              aside={<Chip>{ORDINALS[i]}</Chip>}
             />
             <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
               <Field label="Name">
                 <input
                   className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
                   style={inputStyle}
-                  placeholder={`${ORDINALS[i % ORDINALS.length]} token`}
-                  value={t.name}
-                  onChange={(e) => setToken(i, { name: e.target.value })}
+                  placeholder={i === 0 ? "e.g. POOF" : "e.g. POOF AI"}
+                  value={n.name}
+                  onChange={(e) => setName(i, { name: e.target.value })}
                 />
               </Field>
               <Field label="Ticker">
                 <input
                   className="w-full rounded-md border px-3 py-2.5 text-sm uppercase outline-none"
                   style={inputStyle}
-                  placeholder={ORDINALS[i % ORDINALS.length].toUpperCase()}
-                  value={t.ticker}
-                  onChange={(e) => setToken(i, { ticker: e.target.value })}
+                  placeholder={i === 0 ? "POOF" : "POOFAI"}
+                  value={n.ticker}
+                  onChange={(e) => setName(i, { ticker: e.target.value })}
                 />
               </Field>
-              <Field label="Fee destination">
-                <select
-                  className="w-full rounded-md border px-3 py-2.5 text-sm outline-none"
-                  style={inputStyle}
-                  value={t.fee}
-                  onChange={(e) => setToken(i, { fee: e.target.value as FeeDestination })}
-                >
-                  {FEE_OPTIONS.map((f) => (
-                    <option key={f} value={f}>
-                      {FEE_DESTINATION_LABEL[f]}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Starting market cap (USD)">
-                <input
-                  type="number"
-                  min="1"
-                  step="any"
-                  className="tnum w-full rounded-md border px-3 py-2.5 text-sm outline-none"
-                  style={inputStyle}
-                  value={t.startCap}
-                  onChange={(e) => setToken(i, { startCap: e.target.value })}
-                />
-              </Field>
-              <div className="sm:col-span-2">
-                <Field label="Buy allocation (%)">
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="any"
-                    className="tnum w-full rounded-md border px-3 py-2.5 text-sm outline-none"
-                    style={inputStyle}
-                    value={t.alloc}
-                    onChange={(e) => setToken(i, { alloc: e.target.value })}
-                  />
-                </Field>
-              </div>
             </div>
           </Card>
         ))}
 
         <Card>
-          <div className="flex flex-wrap items-center justify-between gap-2 p-4 sm:px-5">
-            <span className="text-sm font-semibold" style={{ color: "var(--text-2)" }}>
-              Total allocation
-            </span>
-            <span
-              className="tnum text-sm font-bold"
-              style={{ color: allocValid ? "var(--up)" : "var(--down)" }}
-            >
-              {allocTotal.toFixed(2)}% {allocValid ? "✓" : "— must total 100%"}
-            </span>
+          <CardHead title="Launch summary" />
+          <div className="p-4 text-[13px] sm:p-5" style={{ color: "var(--text-2)" }}>
+            <dl className="flex flex-col gap-1.5">
+              <div className="flex justify-between gap-2">
+                <dt>Chain</dt>
+                <dd className="font-semibold" style={{ color: "var(--text)" }}>{CHAINS[chain].label}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Family</dt>
+                <dd className="font-semibold" style={{ color: "var(--text)" }}>{familyName.trim() || "—"}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Names</dt>
+                <dd className="font-semibold" style={{ color: "var(--text)" }}>
+                  {visible.map((n) => n.ticker.trim().toUpperCase() || "—").join(" · ")}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Starting price (all names)</dt>
+                <dd className="tnum">{fmtPrice(CURVE_START_PRICE_USD)}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Family supply cap</dt>
+                <dd className="tnum">{fmtTokens(FAMILY_SUPPLY_CAP)}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Trade fee (buys only)</dt>
+                <dd className="tnum">{(FAMILY_FEE_BPS / 100).toFixed(2)}%</dd>
+              </div>
+            </dl>
+            <p className="mt-3" style={{ color: "var(--text-3)" }}>
+              One transaction creates the family contract and all the name tokens. Nothing is
+              pre-minted.
+            </p>
           </div>
         </Card>
 
-        {error && (
-          <Notice tone="warn">
-            {error}
-          </Notice>
-        )}
+        {error && <Notice tone="warn">{error}</Notice>}
 
         <div>
-          <PrimaryButton type="submit">Deploy</PrimaryButton>
+          <PrimaryButton type="submit" disabled={pending}>
+            {pending ? "Signing…" : "Launch family"}
+          </PrimaryButton>
         </div>
       </form>
     </div>

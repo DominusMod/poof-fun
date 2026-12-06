@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { NARRATIVES } from "@/lib/mock";
-import { filterByStatus, sortNarratives, type SortKey, type StatusFilter } from "@/lib/discover";
-import { NarrativeCards, NarrativeTable } from "@/components/NarrativeList";
+import { FAMILIES } from "@/lib/mock";
+import { filterByStatus, sortFamilies, type SortKey, type StatusFilter } from "@/lib/discover";
+import { FamilyCards, FamilyTable } from "@/components/FamilyList";
 import DiscoverControls from "@/components/DiscoverControls";
 
 const FILTERS = [
@@ -21,17 +21,17 @@ export default function TrendingPage() {
     setNow(Date.now());
   }, []);
 
-  // Narratives are served on-chain once the program deploys.
+  // Families are served on-chain once the contracts deploy.
   const items = useMemo(() => {
     const base =
       now === null
-        ? [...NARRATIVES]
+        ? [...FAMILIES]
         : (() => {
             const windowMs =
               filter === "24h" ? 24 * 3600 * 1000 : filter === "7d" ? 7 * 24 * 3600 * 1000 : 30 * 24 * 3600 * 1000;
-            return NARRATIVES.filter((n) => now - new Date(n.createdAt).getTime() <= windowMs);
+            return FAMILIES.filter((n) => now - new Date(n.createdAt).getTime() <= windowMs);
           })();
-    return sortNarratives(filterByStatus(base, status), sort);
+    return sortFamilies(filterByStatus(base, status), sort);
   }, [filter, sort, status, now]);
 
   return (
@@ -64,12 +64,12 @@ export default function TrendingPage() {
 
       {items.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--text-2)" }}>
-          No narratives yet. Launch the first one to open this board.
+          No families yet. Launch the first one to open this board.
         </p>
       ) : (
         <>
-          <NarrativeTable items={items} />
-          <NarrativeCards items={items} />
+          <FamilyTable items={items} />
+          <FamilyCards items={items} />
         </>
       )}
     </div>

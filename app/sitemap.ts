@@ -10,12 +10,11 @@ const STATIC_ROUTES = [
   "/launch/create",
   "/launch/mine",
   "/portfolio/holdings",
-  "/portfolio/rewards",
   "/terms",
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const docs = listDocs().map((d) => (d.slug === "introduction" ? "/docs" : `/docs/${d.slug}`));
+  const docs = listDocs().map((d) => (d.slug === "token-families" ? "/docs" : `/docs/${d.slug}`));
   return [...STATIC_ROUTES, ...docs].map((route) => ({
     url: `${siteUrl}${route}`,
     lastModified: new Date(),

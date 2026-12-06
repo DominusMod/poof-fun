@@ -3,8 +3,8 @@
 import { SORT_OPTIONS, STATUS_FILTERS, type SortKey, type StatusFilter } from "@/lib/discover";
 
 /**
- * Shared Discover list controls: graduation-status chips
- * (All / Bonding / Graduating / Graduated) plus a sort dropdown
+ * Shared Discover list controls: fill-status chips
+ * (All / Active / Full) plus a sort dropdown
  * (Market cap, 24h volume, Most holders, Gainers, Losers, Newest).
  */
 export default function DiscoverControls({
@@ -24,7 +24,7 @@ export default function DiscoverControls({
         className="flex gap-1 rounded-lg border p-1"
         style={{ borderColor: "var(--line)", background: "var(--bg-2)" }}
         role="tablist"
-        aria-label="Graduation status"
+        aria-label="Family status"
       >
         {STATUS_FILTERS.map((f) => (
           <button
@@ -61,7 +61,7 @@ export default function DiscoverControls({
             background: "var(--surface)",
             color: "var(--text)",
           }}
-          aria-label="Sort narratives"
+          aria-label="Sort families"
         >
           {SORT_OPTIONS.map((o) => (
             <option key={o.key} value={o.key}>

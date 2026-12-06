@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { NARRATIVES } from "@/lib/mock";
-import { filterByStatus, sortNarratives, type SortKey, type StatusFilter } from "@/lib/discover";
-import { NarrativeCards, NarrativeTable } from "@/components/NarrativeList";
+import { FAMILIES } from "@/lib/mock";
+import { filterByStatus, sortFamilies, type SortKey, type StatusFilter } from "@/lib/discover";
+import { FamilyCards, FamilyTable } from "@/components/FamilyList";
 import DiscoverControls from "@/components/DiscoverControls";
 
 export default function MainstreamPage() {
@@ -11,7 +11,7 @@ export default function MainstreamPage() {
   const [status, setStatus] = useState<StatusFilter>("all");
 
   const items = useMemo(
-    () => sortNarratives(filterByStatus(NARRATIVES, status), sort),
+    () => sortFamilies(filterByStatus(FAMILIES, status), sort),
     [sort, status],
   );
 
@@ -23,12 +23,12 @@ export default function MainstreamPage() {
       <DiscoverControls sort={sort} onSortChange={setSort} status={status} onStatusChange={setStatus} />
       {items.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--text-2)" }}>
-          No narratives yet. Launch the first one to open this board.
+          No families yet. Launch the first one to open this board.
         </p>
       ) : (
         <>
-          <NarrativeTable items={items} />
-          <NarrativeCards items={items} />
+          <FamilyTable items={items} />
+          <FamilyCards items={items} />
         </>
       )}
     </div>

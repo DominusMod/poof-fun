@@ -2,40 +2,42 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { draftToNarrative, getLaunch } from "@/lib/launches";
-import { engineFor, FEE_DESTINATION_LABEL, getNarrative, narrativeStartCap, type Narrative } from "@/lib/mock";
-import { GraduationBadge, GraduationBar } from "@/components/NarrativeList";
-import { fmtUsd } from "@/lib/engine";
+import { draftToFamily, getLaunch } from "@/lib/launches";
+import { familyStateOf, getFamily, type Family } from "@/lib/mock";
+import { familyPrice, familySupply, fillProgress } from "@/lib/family";
+import { familyMcap, familyStatusOf, STATUS_LABEL } from "@/lib/discover";
+import { CHAINS } from "@/lib/protocol";
+import { fmtPrice, fmtTokens, fmtUsd } from "@/lib/format";
 import TradePanel from "./TradePanel";
-import { Card, EmptyState, PrimaryButton } from "@/components/ui";
+import { Card, Chip, EmptyState, PrimaryButton } from "@/components/ui";
 
 export default function DraftResolver({ slug }: { slug: string }) {
-  const [narrative, setNarrative] = useState<Narrative | null | undefined>(undefined);
+  const [family, setFamily] = useState<Family | null | undefined>(undefined);
 
   useEffect(() => {
-    const fromMock = getNarrative(slug);
+    const fromMock = getFamily(slug);
     if (fromMock) {
-      setNarrative(fromMock);
+      setFamily(fromMock);
       return;
     }
     const draft = getLaunch(slug);
-    setNarrative(draft ? draftToNarrative(draft) : null);
+    setFamily(draft ? draftToFamily(draft) : null);
   }, [slug]);
 
-  if (narrative === undefined) {
+  if (family === undefined) {
     return (
       <Card>
-        <div className="p-5 text-sm" style={{ color: "var(--text-2)" }}>Loading narrative…</div>
+        <div className="p-5 text-sm" style={{ color: "var(--text-2)" }}>Loading family…</div>
       </Card>
     );
   }
 
-  if (narrative === null) {
+  if (family === null) {
     return (
       <Card>
         <EmptyState
-          title="Narrative not found"
-          body="This narrative does not exist yet. Launch it to open its trading page."
+          title="Family not found"
+          body="This family does not exist yet. Launch it to open its trading page."
           action={
             <Link href="/discover/trending">
               <PrimaryButton>Back to Discover</PrimaryButton>
@@ -46,7 +48,9 @@ export default function DraftResolver({ slug }: { slug: string }) {
     );
   }
 
-  const initial = engineFor(narrative);
+  const state = familyStateOf(family);
+  const status = familyStatusOf(family);
+  const fill = Math.round(fillProgress(state) * 100);
 
   return (
     <div>
@@ -54,27 +58,23 @@ export default function DraftResolver({ slug }: { slug: string }) {
         {"←"} Discover
       </Link>
       <div className="mb-6 mt-2">
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">{narrative.name}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="font-display text-2xl font-bold sm:text-3xl">{family.name}</h1>
+          <Chip>{CHAINS[family.chain].label}</Chip>
+          <Chip color={status === "full" ? "var(--up)" : undefined}>{STATUS_LABEL[status]}</Chip>
+        </div>
         <p className="mt-1 max-w-2xl text-sm" style={{ color: "var(--text-2)" }}>
-          {narrative.description}
+          {family.description}
         </p>
-        <div className="mt-3 flex items-center gap-2">
-          <GraduationBadge n={narrative} />
-        </div>
-        <div className="mt-2 max-w-xs">
-          <GraduationBar n={narrative} />
-        </div>
         <div className="tnum mt-2 text-[13px]" style={{ color: "var(--text-3)" }}>
-          Combined starting cap {fmtUsd(narrativeStartCap(narrative))} {"·"} 24h vol {fmtUsd(narrative.volume24h)}
+          {family.names.length} {family.names.length === 1 ? "name" : "names"} · one price{" "}
+          {fmtPrice(familyPrice(state))} · supply {fmtTokens(familySupply(state))} ({fill}% of 1B) ·
+          market cap {fmtUsd(familyMcap(family))} · 24h vol {fmtUsd(family.volume24h)}
         </div>
       </div>
 
       <div className="mt-5">
-        <TradePanel
-          key={narrative.slug}
-          initial={initial}
-          feeLabels={narrative.tokens.map((t) => FEE_DESTINATION_LABEL[t.feeDestination])}
-        />
+        <TradePanel key={family.slug} initial={state} chain={family.chain} />
       </div>
     </div>
   );

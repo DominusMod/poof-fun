@@ -50,7 +50,7 @@ export default function DocsShell({
 
   function go(slug: string) {
     setMenuOpen(false);
-    router.push(slug === "introduction" ? "/docs" : `/docs/${slug}`);
+    router.push(slug === "token-families" ? "/docs" : `/docs/${slug}`);
   }
 
   const sidebar = (

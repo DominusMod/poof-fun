@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:family": "tsc script/check-family-test.ts --outDir .tmp-test --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop && node .tmp-test/script/check-family-test.js"
   },
   "dependencies": {
     "@metaplex-foundation/umi": "^1.0.0",

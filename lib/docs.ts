@@ -13,7 +13,7 @@ export interface DocPage extends DocMeta {
   html: string;
 }
 
-export const DOC_GROUPS = ["Getting started", "Using poof.fun", "Mechanism", "Project"] as const;
+export const DOC_GROUPS = ["Token families"] as const;
 
 const DOCS_DIR = path.join(process.cwd(), "content", "docs");
 
@@ -107,7 +107,7 @@ function renderMarkdown(src: string): { html: string; headings: DocPage["heading
         const item = lines[i].replace(/^\s*-\s+/, "");
         // continuation lines (indented, non-bullet) belong to this item
         let j = i + 1;
-        let extra: string[] = [];
+        const extra: string[] = [];
         while (j < lines.length && /^( {2,}|\t)/.test(lines[j]) && !/^\s*-\s+/.test(lines[j]) && lines[j].trim() !== "") {
           extra.push(lines[j].trim());
           j++;
@@ -174,25 +174,7 @@ export function listDocs(): DocMeta[] {
 }
 
 /** Canonical sidebar order. */
-const DOC_ORDER = [
-  "introduction",
-  "problem-single-token",
-  "what-is-poof-fun",
-  "how-a-buy-works",
-  "creator-launch-guide",
-  "trader-guide",
-  "selling",
-  "three-fee-identities",
-  "shared-liquidity",
-  "equal-valuation",
-  "fees-and-revenue",
-  "engine-demo",
-  "roadmap",
-  "open-questions",
-  "risks-and-security",
-  "faq",
-  "glossary",
-];
+const DOC_ORDER = ["token-families"];
 
 export function getDoc(slug: string): DocPage | undefined {
   const full = path.join(DOCS_DIR, `${slug}.md`);

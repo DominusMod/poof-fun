@@ -23,23 +23,23 @@ const themeBootstrap = `(function(){try{var s=localStorage.getItem('poof-theme')
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "poof.fun — one narrative, basket of attention",
+  title: "poof.fun — one narrative, one price",
   description:
-    "poof.fun is a Solana multi-token memecoin launchpad concept. One narrative launches a basket of up to three independent tokens with coordinated buying. Trade the basket, not the token.",
+    "poof.fun is a token-family launchpad. A creator launches up to 10 names that share one price, one supply count and one pot. Buy any name, move every name.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "poof.fun — one narrative, basket of attention",
+    title: "poof.fun — one narrative, one price",
     description:
-      "poof.fun is a Solana multi-token memecoin launchpad concept. One narrative launches a basket of up to three independent tokens with coordinated buying. Trade the basket, not the token.",
+      "poof.fun is a token-family launchpad. A creator launches up to 10 names that share one price, one supply count and one pot. Buy any name, move every name.",
     url: "/",
     siteName: "poof.fun",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "poof.fun — one narrative, basket of attention",
+    title: "poof.fun — one narrative, one price",
     description:
-      "poof.fun is a Solana multi-token memecoin launchpad concept. One narrative launches a basket of up to three independent tokens with coordinated buying. Trade the basket, not the token.",
+      "poof.fun is a token-family launchpad. A creator launches up to 10 names that share one price, one supply count and one pot. Buy any name, move every name.",
   },
 };
 

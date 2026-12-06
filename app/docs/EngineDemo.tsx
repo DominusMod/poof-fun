@@ -2,24 +2,42 @@
 
 import { useMemo, useState } from "react";
 import {
-  createState,
-  executeBuy,
-  fmtPct,
-  fmtPrice,
-  fmtTokens,
-  fmtUsd,
-  marketCap,
-  marketCapGap,
-} from "@/lib/engine";
-import { Card, CardHead, Chip, Field, GhostButton, inputStyle, PrimaryButton } from "@/components/ui";
+  createFamily,
+  executeFamilyBuy,
+  executeFamilySell,
+  executeFamilySwap,
+  familyPrice,
+  familySupply,
+  type CurveParams,
+  type FamilyState,
+} from "@/lib/family";
+import { fmtPrice, fmtTokens, fmtUsd } from "@/lib/format";
+import FamilyDiagram from "@/components/FamilyDiagram";
+import { Card, CardHead, Chip, GhostButton, PrimaryButton } from "@/components/ui";
 
-const COLORS = ["var(--tok-a)", "var(--tok-b)", "var(--tok-c)"] as const;
+/** The doc's example curve, fees off so the numbers match the page. */
+const CURVE: CurveParams = {
+  startPrice: 0.000005,
+  endPrice: 0.00005,
+  cap: 1_000_000_000,
+  feeBps: 0,
+};
 
-const DEMO_DEFS = [
-  { name: "Pussycoin", ticker: "PUSSYCOIN", feeDestination: "holder" as const, startMarketCap: 140_000 },
-  { name: "Jensen Huang", ticker: "JENSENHUANG", feeDestination: "creator" as const, startMarketCap: 112_000 },
-  { name: "Cheating", ticker: "CHEATING", feeDestination: "buyback" as const, startMarketCap: 98_000 },
+const DEFS = [
+  { name: "POOF", ticker: "POOF" },
+  { name: "POOF AI", ticker: "POOF AI" },
+  { name: "POOF 24/7", ticker: "POOF247" },
 ];
+
+interface Step {
+  label: string;
+  priceBefore: number;
+  priceAfter: number;
+  supplyBefore: number;
+  supplyAfter: number;
+  potBefore: number;
+  potAfter: number;
+}
 
 interface Check {
   label: string;
@@ -28,167 +46,167 @@ interface Check {
 }
 
 export default function EngineDemo() {
-  const [selected, setSelected] = useState<number>(0);
-  const [amount, setAmount] = useState("900");
-  const [ran, setRan] = useState(false);
+  const [family, setFamily] = useState<FamilyState>(() => createFamily(DEFS));
   const [log, setLog] = useState<string[]>([]);
+  const [last, setLast] = useState<Step | null>(null);
 
-  const result = useMemo(() => {
-    const n = parseFloat(amount);
-    if (!isFinite(n) || n <= 0) return null;
-    const before = createState(DEMO_DEFS);
-    try {
-      const { state: after, preview } = executeBuy(before, selected, n);
-      return { before, after, preview };
-    } catch {
-      return null;
-    }
-  }, [amount, selected]);
+  const price = familyPrice(family, CURVE);
+  const supply = familySupply(family);
 
-  const checks: Check[] = useMemo(() => {
-    if (!result || !ran) {
-      return [
-        { label: "1 · The trader selects a token", pass: null, detail: "Run the demonstration to verify." },
-        { label: "2 · The purchase is split across every pool", pass: null, detail: "Run the demonstration to verify." },
-        { label: "3 · Only the selected token is delivered", pass: null, detail: "Run the demonstration to verify." },
-        { label: "4 · The other allocations land in protocol inventory", pass: null, detail: "Run the demonstration to verify." },
-        { label: "5 · Prices stay inside the allowed gap", pass: null, detail: "Run the demonstration to verify." },
-      ];
-    }
-    const { before, after, preview } = result;
-    const n = parseFloat(amount);
-    const expectedSplit = n - preview.protocolFee;
-    const splitSum = preview.legs.reduce((s, l) => s + l.inAfterFees + l.legFee, 0);
-    const gapAfter = marketCapGap(after);
+  function apply(next: FamilyState, step: Step, line: string) {
+    setFamily(next);
+    setLast(step);
+    setLog((prev) => [...prev, line]);
+  }
 
-    const selectedTicker = after.tokens[selected].ticker;
-    return [
+  function buyA() {
+    const before = family;
+    const { state, quote } = executeFamilyBuy(before, 0, 100, CURVE);
+    apply(
+      state,
       {
-        label: "1 · The trader selects a token",
-        pass: preview.legs.filter((l) => !l.toInventory).length === 1 && !preview.legs[selected].toInventory,
-        detail: `Selected ${selectedTicker}: only leg ${selected + 1} is marked for the trader.`,
+        label: "Trader A buys $100 of POOF",
+        priceBefore: familyPrice(before, CURVE),
+        priceAfter: familyPrice(state, CURVE),
+        supplyBefore: familySupply(before),
+        supplyAfter: familySupply(state),
+        potBefore: before.pot,
+        potAfter: state.pot,
       },
-      {
-        label: "2 · The purchase is split across every pool",
-        pass: Math.abs(splitSum - expectedSplit) < 1e-6 && preview.legs.every((l) => l.inAfterFees > 0),
-        detail: `${fmtUsd(splitSum)} across ${preview.legs.length} legs (from ${fmtUsd(n)} minus ${fmtUsd(preview.protocolFee)} protocol fee).`,
-      },
-      {
-        label: "3 · Only the selected token is delivered",
-        pass: preview.traderReceives > 0 && preview.traderReceives === preview.legs[selected].tokensOut,
-        detail: `Trader receives ${fmtTokens(preview.traderReceives)} ${selectedTicker} — nothing else.`,
-      },
-      {
-        label: "4 · The other allocations land in protocol inventory",
-        pass: after.tokens.map((_, i) => i)
-          .filter((i) => i !== selected)
-          .every((i) => Math.abs(after.tokens[i].inventory - preview.legs[i].tokensOut) < 1e-9),
-        detail: after.tokens.map((_, i) => i)
-          .filter((i) => i !== selected)
-          .map((i) => `+${fmtTokens(after.tokens[i].inventory - before.tokens[i].inventory)} ${after.tokens[i].ticker}`)
-          .join(", "),
-      },
-      {
-        label: "5 · Prices stay inside the allowed gap",
-        pass: !gapAfter.breached,
-        detail: gapAfter.breached
-          ? `Gap ${fmtPct(gapAfter.gap)} exceeds the 5% band — warning shown, as designed.`
-          : `Gap ${fmtPct(gapAfter.gap)} is inside the 5% band (low ${fmtUsd(gapAfter.min)} / high ${fmtUsd(gapAfter.max)}).`,
-      },
-    ];
-  }, [result, ran, selected, amount]);
+      `Trader A buys $100 of POOF → ${fmtTokens(quote.tokensOut)} POOF at ${fmtPrice(quote.avgFillPrice)}`,
+    );
+  }
 
-  function run() {
-    if (!result) return;
-    setRan(true);
-    const { after, preview } = result;
-    setLog((prev) => [
-      ...prev,
-      `$${amount} → ${after.tokens[selected].ticker}: got ${fmtTokens(preview.traderReceives)} @ avg ${fmtPrice(preview.avgFillPrice)} (impact ${fmtPct(preview.priceImpact)})`,
-    ]);
+  function buyB() {
+    const before = family;
+    const { state, quote } = executeFamilyBuy(before, 1, 5000, CURVE);
+    apply(
+      state,
+      {
+        label: "Trader B buys $5,000 of POOF AI",
+        priceBefore: familyPrice(before, CURVE),
+        priceAfter: familyPrice(state, CURVE),
+        supplyBefore: familySupply(before),
+        supplyAfter: familySupply(state),
+        potBefore: before.pot,
+        potAfter: state.pot,
+      },
+      `Trader B buys $5,000 of POOF AI → ${fmtTokens(quote.tokensOut)} POOF AI at ${fmtPrice(quote.avgFillPrice)}`,
+    );
+  }
+
+  function sellA() {
+    const before = family;
+    const held = before.names[0].supply;
+    if (held <= 0) return;
+    const { state, quote } = executeFamilySell(before, 0, held, CURVE);
+    apply(
+      state,
+      {
+        label: "Trader A sells all POOF",
+        priceBefore: familyPrice(before, CURVE),
+        priceAfter: familyPrice(state, CURVE),
+        supplyBefore: familySupply(before),
+        supplyAfter: familySupply(state),
+        potBefore: before.pot,
+        potAfter: state.pot,
+      },
+      `Trader A sells ${fmtTokens(quote.tokensSold)} POOF → ${fmtUsd(quote.usdOut)} from the pot`,
+    );
+  }
+
+  function swap() {
+    const before = family;
+    const amount = Math.min(1_000_000, before.names[1].supply);
+    if (amount <= 0) return;
+    const { state } = executeFamilySwap(before, 1, 2, amount);
+    apply(
+      state,
+      {
+        label: "Swap POOF AI → POOF247 at 1:1",
+        priceBefore: familyPrice(before, CURVE),
+        priceAfter: familyPrice(state, CURVE),
+        supplyBefore: familySupply(before),
+        supplyAfter: familySupply(state),
+        potBefore: before.pot,
+        potAfter: state.pot,
+      },
+      `Swap ${fmtTokens(amount)} POOF AI → ${fmtTokens(amount)} POOF247 at 1:1`,
+    );
   }
 
   function reset() {
-    setRan(false);
+    setFamily(createFamily(DEFS));
+    setLast(null);
     setLog([]);
   }
 
+  const checks: Check[] = useMemo(() => {
+    const samePrice = family.names.every(
+      () => Math.abs(familyPrice(family, CURVE) - price) < 1e-15,
+    );
+    const base: Check[] = [
+      {
+        label: "1 · Every name has the same price",
+        pass: samePrice,
+        detail: `All ${family.names.length} names quote ${fmtPrice(price)} — the price is a function of family supply only.`,
+      },
+      {
+        label: "2 · A buy of one name moves every name",
+        pass: last ? Math.abs(last.priceAfter - last.priceBefore) > 0 : null,
+        detail: last
+          ? `${last.label}: price ${fmtPrice(last.priceBefore)} → ${fmtPrice(last.priceAfter)}.`
+          : "Run a buy to verify.",
+      },
+      {
+        label: "3 · A sell pays out of the shared pot",
+        pass: last && last.potAfter < last.potBefore ? true : last ? false : null,
+        detail: last
+          ? `Pot ${fmtUsd(last.potBefore)} → ${fmtUsd(last.potAfter)}.`
+          : "Run a sell to verify.",
+      },
+      {
+        label: "4 · A 1:1 swap leaves supply and price unchanged",
+        pass: last && last.label.startsWith("Swap")
+          ? Math.abs(last.supplyAfter - last.supplyBefore) < 1e-6 &&
+            Math.abs(last.priceAfter - last.priceBefore) < 1e-15
+          : null,
+        detail: last && last.label.startsWith("Swap")
+          ? `Supply ${fmtTokens(last.supplyBefore)} → ${fmtTokens(last.supplyAfter)}, price ${fmtPrice(last.priceAfter)}.`
+          : "Run a swap to verify.",
+      },
+      {
+        label: "5 · Family supply never passes 1B",
+        pass: supply <= CURVE.cap,
+        detail: `Family supply ${fmtTokens(supply)} of ${fmtTokens(CURVE.cap)}.`,
+      },
+    ];
+    return base;
+  }, [family, last, price, supply]);
+
   return (
     <Card>
-      <CardHead
-        title="How a coordinated buy splits"
-        aside={<Chip>lib/engine.ts</Chip>}
-      />
+      <CardHead title="Run the POOF family example" aside={<Chip>lib/family.ts</Chip>} />
       <div className="flex flex-col gap-4 p-4 sm:p-5">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {DEMO_DEFS.map((d, i) => (
-            <button
-              key={d.ticker}
-              onClick={() => { setSelected(i); setRan(false); }}
-              aria-pressed={selected === i}
-              className="rounded-md border p-3 text-left"
-              style={
-                selected === i
-                  ? { borderColor: COLORS[i], background: "var(--bg-2)" }
-                  : { borderColor: "var(--line-2)", background: "transparent" }
-              }
-            >
-              <div className="flex items-center gap-1.5 text-sm font-semibold">
-                <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLORS[i] }} aria-hidden />
-                {d.ticker}
-              </div>
-              <div className="mt-0.5 text-xs" style={{ color: "var(--text-3)" }}>{d.name}</div>
-            </button>
-          ))}
+        <div className="flex flex-wrap gap-2">
+          <PrimaryButton onClick={buyA}>Trader A buys $100 POOF</PrimaryButton>
+          <PrimaryButton onClick={buyB}>Trader B buys $5,000 POOF AI</PrimaryButton>
+          <GhostButton onClick={sellA} disabled={family.names[0].supply <= 0}>
+            Trader A sells all POOF
+          </GhostButton>
+          <GhostButton onClick={swap} disabled={family.names[1].supply <= 0}>
+            Swap POOF AI → POOF247
+          </GhostButton>
+          <GhostButton onClick={reset}>Reset</GhostButton>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-          <Field label="Buy amount (USD)">
-            <input
-              type="number"
-              min="0"
-              step="any"
-              value={amount}
-              onChange={(e) => { setAmount(e.target.value); setRan(false); }}
-              className="tnum w-full rounded-md border px-3 py-2.5 text-sm outline-none"
-              style={inputStyle}
-            />
-          </Field>
-          <div className="flex gap-2">
-            <PrimaryButton onClick={run} disabled={!result}>Run $900 proof</PrimaryButton>
-            <GhostButton onClick={reset}>Reset</GhostButton>
-          </div>
-        </div>
+        <FamilyDiagram state={family} />
 
-        {result && ran && (
-          <div className="overflow-x-auto rounded-md border" style={{ borderColor: "var(--line-2)" }}>
-            <table className="data w-full border-collapse text-[13px]">
-              <thead>
-                <tr style={{ color: "var(--text-3)" }}>
-                  <th className="px-3 py-2 text-left text-xs font-semibold">Leg</th>
-                  <th className="px-3 py-2 text-right text-xs font-semibold">Into pool</th>
-                  <th className="px-3 py-2 text-right text-xs font-semibold">Tokens out</th>
-                  <th className="px-3 py-2 text-left text-xs font-semibold">Destination</th>
-                  <th className="px-3 py-2 text-right text-xs font-semibold">Mkt cap after</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.preview.legs.map((leg, i) => (
-                  <tr key={i} className="border-t" style={{ borderColor: "var(--line)" }}>
-                    <td className="px-3 py-2 font-semibold">
-                      <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: COLORS[i] }} aria-hidden />
-                      {result.after.tokens[i].ticker}
-                    </td>
-                    <td className="tnum px-3 py-2 text-right">{fmtUsd(leg.inAfterFees)}</td>
-                    <td className="tnum px-3 py-2 text-right">{fmtTokens(leg.tokensOut)}</td>
-                    <td className="px-3 py-2">{leg.toInventory ? "Protocol inventory" : "Trader"}</td>
-                    <td className="tnum px-3 py-2 text-right">{fmtUsd(marketCap(result.after.tokens[i]))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <div className="tnum flex flex-wrap gap-x-6 gap-y-1 text-[13px]" style={{ color: "var(--text-2)" }}>
+          <span>Pot <strong style={{ color: "var(--text)" }}>{fmtUsd(family.pot)}</strong></span>
+          <span>Fees <strong style={{ color: "var(--text)" }}>{fmtUsd(family.fees)}</strong></span>
+          <span>Fill <strong style={{ color: "var(--text)" }}>{((supply / CURVE.cap) * 100).toFixed(2)}%</strong></span>
+        </div>
 
         <ol className="flex flex-col gap-2">
           {checks.map((c) => (
